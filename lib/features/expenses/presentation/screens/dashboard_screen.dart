@@ -75,15 +75,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ],
                   ),
                 ),
-                _MonthSelectorPill(
-                  label: MonthKeyUtils.formatReadableMonth(monthKey),
-                  onPrevious: () => ref
-                      .read(selectedMonthKeyProvider.notifier)
-                      .previousMonth(),
-                  onNext: () =>
-                      ref.read(selectedMonthKeyProvider.notifier).nextMonth(),
+                _ThemeToggleButton(
+                  isDark: theme.brightness == Brightness.dark,
+                  onPressed: () => ref
+                      .read(appThemeModeProvider.notifier)
+                      .toggleLightDark(theme.brightness),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            _MonthSelectorPill(
+              label: MonthKeyUtils.formatReadableMonth(monthKey),
+              onPrevious: () =>
+                  ref.read(selectedMonthKeyProvider.notifier).previousMonth(),
+              onNext: () =>
+                  ref.read(selectedMonthKeyProvider.notifier).nextMonth(),
             ),
             const SizedBox(height: 16),
             summaryAsync.when(
@@ -219,6 +225,51 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
+class _ThemeToggleButton extends StatelessWidget {
+  const _ThemeToggleButton({
+    required this.isDark,
+    required this.onPressed,
+  });
+
+  final bool isDark;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLowest,
+      shape: StadiumBorder(
+        side: BorderSide(color: context.brandColors.cardBorder),
+      ),
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                size: 18,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                isDark ? 'Light' : 'Dark',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MonthSelectorPill extends StatelessWidget {
   const _MonthSelectorPill({
     required this.label,
@@ -234,30 +285,31 @@ class _MonthSelectorPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: context.brandColors.cardBorder),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: <Widget>[
           IconButton(
             tooltip: 'Previous month',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_left_rounded, size: 20),
+            icon: const Icon(Icons.chevron_left_rounded, size: 22),
             onPressed: onPrevious,
           ),
           Text(
             label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
             ),
           ),
           IconButton(
             tooltip: 'Next month',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.chevron_right_rounded, size: 20),
+            icon: const Icon(Icons.chevron_right_rounded, size: 22),
             onPressed: onNext,
           ),
         ],

@@ -75,7 +75,7 @@ class AppDatabase {
           },
           onCreate: (db, version) async {
             await db.transaction((txn) async {
-              await DatabaseMigrations.createV1(txn, _nowMillis());
+              await DatabaseMigrations.createLatest(txn, _nowMillis());
             });
           },
           onUpgrade: (db, oldVersion, newVersion) async {

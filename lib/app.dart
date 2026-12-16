@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:exp_money/core/config/app_config.dart';
+import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:exp_money/features/budgets/presentation/screens/budget_settings_screen.dart';
 import 'package:exp_money/features/expenses/presentation/screens/dashboard_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ExpMoneyApp extends StatelessWidget {
+class ExpMoneyApp extends ConsumerWidget {
   const ExpMoneyApp({
     this.splashDuration = const Duration(milliseconds: 650),
     super.key,
@@ -16,12 +19,15 @@ class ExpMoneyApp extends StatelessWidget {
   final Duration splashDuration;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(appThemeModeProvider);
+
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
       home: _BrandedLaunchGate(splashDuration: splashDuration),
     );
   }
@@ -61,13 +67,29 @@ class _BrandedLaunchGateState extends State<_BrandedLaunchGate> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      child: _showSplash
-          ? const _BrandedSplashScreen(key: ValueKey<String>('splash'))
-          : const _AppShell(key: ValueKey<String>('shell')),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final overlayStyle = isDark
+        ? SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: AppPalette.cardDark,
+            systemNavigationBarIconBrightness: Brightness.light,
+          )
+        : SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: AppPalette.cardLight,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: _showSplash
+            ? const _BrandedSplashScreen(key: ValueKey<String>('splash'))
+            : const _AppShell(key: ValueKey<String>('shell')),
+      ),
     );
   }
 }
@@ -77,8 +99,10 @@ class _BrandedSplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final brand = context.brandColors;
+
     return Scaffold(
-      backgroundColor: AppPalette.brandBlue,
+      backgroundColor: brand.heroBackground,
       body: SafeArea(
         child: Center(
           child: Column(
@@ -100,13 +124,13 @@ class _BrandedSplashScreen extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: AppPalette.brandCream,
+                  color: brand.heroChipBackground,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
+                child: Text(
                   '100% Offline • Local SQLite',
                   style: TextStyle(
-                    color: AppPalette.brandInk,
+                    color: brand.heroForeground,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
                     letterSpacing: 0.3,

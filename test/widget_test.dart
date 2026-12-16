@@ -1,7 +1,9 @@
 import 'package:exp_money/app.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/theme/theme_preferences.dart';
 import 'package:exp_money/features/backup/domain/repositories/backup_repository.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
+import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/repositories/budget_repository.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
@@ -10,7 +12,7 @@ import 'package:exp_money/features/expenses/domain/entities/expense_category.dar
 import 'package:exp_money/features/expenses/domain/repositories/expense_repository.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:exp_money/features/expenses/presentation/screens/dashboard_screen.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,15 +23,29 @@ class _MockBudgetRepository extends Mock implements BudgetRepository {}
 
 class _MockBackupRepository extends Mock implements BackupRepository {}
 
+class _FakeThemePreferences implements ThemePreferences {
+  ThemeMode _mode = ThemeMode.light;
+
+  @override
+  Future<ThemeMode> loadThemeMode() async => _mode;
+
+  @override
+  Future<void> saveThemeMode(ThemeMode mode) async {
+    _mode = mode;
+  }
+}
+
 void main() {
   late _MockExpenseRepository expenseRepository;
   late _MockBudgetRepository budgetRepository;
   late _MockBackupRepository backupRepository;
+  late _FakeThemePreferences themePreferences;
 
   setUp(() {
     expenseRepository = _MockExpenseRepository();
     budgetRepository = _MockBudgetRepository();
     backupRepository = _MockBackupRepository();
+    themePreferences = _FakeThemePreferences();
 
     when(
       () => expenseRepository.getExpensesByMonth('2026-12'),
@@ -64,7 +80,7 @@ void main() {
     );
   });
 
-  testWidgets('renders branded splash then ExpMoney dashboard and tabs', (
+  testWidgets('renders branded splash, dashboard, and toggles light/dark mode', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -72,6 +88,7 @@ void main() {
         overrides: [
           expenseRepositoryProvider.overrideWithValue(expenseRepository),
           budgetRepositoryProvider.overrideWithValue(budgetRepository),
+          themePreferencesProvider.overrideWithValue(themePreferences),
         ],
         child: const ExpMoneyApp(
           splashDuration: Duration(milliseconds: 200),
@@ -100,13 +117,24 @@ void main() {
     expect(find.text('Budgets'), findsOneWidget);
     expect(find.text('Backup'), findsOneWidget);
 
+    // Initially light mode -> toggle button shows 'Dark'; tapping switches to dark mode
+    expect(find.text('Dark'), findsOneWidget);
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(appThemeModeProvider), ThemeMode.dark);
+    expect(await themePreferences.loadThemeMode(), ThemeMode.dark);
+    expect(find.text('Light'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Rent'),
       200,
-      scrollable: find.descendant(
-        of: find.byType(DashboardScreen),
-        matching: find.byType(Scrollable),
-      ),
+      scrollable: find
+          .descendant(
+            of: find.byType(DashboardScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     expect(find.text('Rent'), findsOneWidget);
   });
@@ -124,6 +152,7 @@ void main() {
           expenseRepositoryProvider.overrideWithValue(expenseRepository),
           budgetRepositoryProvider.overrideWithValue(budgetRepository),
           backupRepositoryProvider.overrideWithValue(backupRepository),
+          themePreferencesProvider.overrideWithValue(themePreferences),
         ],
         child: const ExpMoneyApp(splashDuration: Duration.zero),
       ),
@@ -137,6 +166,26 @@ void main() {
 
     await tester.tap(find.text('Backup'));
     await tester.pumpAndSettle();
+
+    expect(find.text('Appearance'), findsOneWidget);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BackupRestoreScreen),
+        matching: find.text('Dark'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(appThemeModeProvider), ThemeMode.dark);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BackupRestoreScreen),
+        matching: find.text('System'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(appThemeModeProvider), ThemeMode.system);
 
     await tester.tap(find.text('Restore .db'));
     await tester.pumpAndSettle();

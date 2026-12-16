@@ -1,3 +1,4 @@
+import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/widgets/brand_logo_badge.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
@@ -68,6 +69,7 @@ class BackupRestoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final backupState = ref.watch(backupControllerProvider);
     final controller = ref.read(backupControllerProvider.notifier);
+    final themeMode = ref.watch(appThemeModeProvider);
     final isBusy = backupState.isLoading;
     final brand = context.brandColors;
     final theme = Theme.of(context);
@@ -119,6 +121,57 @@ class BackupRestoreScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Appearance',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Switch between system default, light, or dark theme.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<ThemeMode>(
+                        segments: const <ButtonSegment<ThemeMode>>[
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.system,
+                            icon: Icon(Icons.brightness_auto_rounded, size: 18),
+                            label: Text('System'),
+                          ),
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.light,
+                            icon: Icon(Icons.light_mode_rounded, size: 18),
+                            label: Text('Light'),
+                          ),
+                          ButtonSegment<ThemeMode>(
+                            value: ThemeMode.dark,
+                            icon: Icon(Icons.dark_mode_rounded, size: 18),
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: <ThemeMode>{themeMode},
+                        onSelectionChanged: (selection) => ref
+                            .read(appThemeModeProvider.notifier)
+                            .setThemeMode(selection.first),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             if (backupState.hasError) ...<Widget>[
               Container(
                 padding: const EdgeInsets.all(14),
