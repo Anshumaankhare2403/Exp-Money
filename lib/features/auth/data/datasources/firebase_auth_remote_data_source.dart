@@ -155,7 +155,9 @@ class FirebaseAuthRemoteDataSourceImpl implements FirebaseAuthRemoteDataSource {
       throw const FirebaseNotConfiguredException();
     }
     try {
-      if (!_googleInitialized) {
+      if (_googleSignInOverride == null) {
+        await FirebaseBootstrap.ensureGoogleSignInInitialized();
+      } else if (!_googleInitialized) {
         await _googleSignIn.initialize();
         _googleInitialized = true;
       }

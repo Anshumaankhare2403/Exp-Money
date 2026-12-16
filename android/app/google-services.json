@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "350166795397",
+    "project_id": "expmoney",
+    "storage_bucket": "expmoney.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:350166795397:android:271c9b12e8a626a8f455ec",
+        "android_client_info": {
+          "package_name": "com.expmoney.exp_money"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "350166795397-0tco55t3b1b7rrjcg1libn5p7lqc4pij.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.expmoney.exp_money",
+            "certificate_hash": "38af8f760fad894a24ad7e130b687f546ad4783e"
+          }
+        },
+        {
+          "client_id": "350166795397-jvf2q78h45uallntnsrhhioss258alse.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBUlT_KRKlUFZHPShbCMjplUOuwBlmtUFY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "350166795397-jvf2q78h45uallntnsrhhioss258alse.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
