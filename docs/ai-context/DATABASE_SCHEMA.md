@@ -2,72 +2,59 @@
 
 ## 1. Engine & Connection Configuration
 - **File Path:** `<getApplicationDocumentsDirectory()>/database/exp_money.db`
-- **Current Version:** `AppConfig.databaseVersion` (`2`)
+- **Current Version:** `AppConfig.databaseVersion` (`3`)
 - **Mandatory Connection Pragmas (`onConfigure`):**
-  - `PRAGMA foreign_keys = ON;` (MUST run on every connection open; SQLite disables FK enforcement by default).
-  - `PRAGMA journal_mode = WAL;` (enabled for non-in-memory databases).
+  - `PRAGMA foreign_keys = ON;`
+  - `PRAGMA journal_mode = WAL;` (for non-in-memory databases)
 
-## 2. Tables & Columns (Schema v1)
+## 2. Tables & Columns (Schema v3)
 
-### `categories`
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `id` | `TEXT` | `PRIMARY KEY` | `'fixed'`, `'fun'`, `'unexpected'` |
-| `name` | `TEXT` | `NOT NULL UNIQUE` | Display label (`'Fixed'`, `'Fun'`, `'Unexpected'`) |
-| `sort_order` | `INTEGER` | `NOT NULL DEFAULT 0` | UI display ordering |
-| `is_system` | `INTEGER` | `NOT NULL DEFAULT 1 CHECK (is_system IN (0, 1))` | `1` for core seeded categories |
-| `is_active` | `INTEGER` | `NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))` | Soft-hide flag for archived categories |
-| `created_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+### `categories` (v1)
+- `id TEXT PRIMARY KEY` (`'fixed'`, `'fun'`, `'unexpected'`), `name TEXT NOT NULL UNIQUE`, `sort_order INTEGER NOT NULL DEFAULT 0`, `is_system INTEGER`, `is_active INTEGER`, `created_at_ms INTEGER`.
 
-### `months`
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `month_key` | `TEXT` | `PRIMARY KEY`, `CHECK (GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]' AND month 1..12)` | Canonical `'YYYY-MM'` |
-| `notes` | `TEXT` | Nullable | Optional month note |
-| `created_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
-| `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+### `months` (v1)
+- `month_key TEXT PRIMARY KEY` (`'YYYY-MM'`), `notes TEXT`, `created_at_ms INTEGER`, `updated_at_ms INTEGER`.
 
-### `budgets`
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Row ID |
-| `month_key` | `TEXT` | `NOT NULL`, `FK -> months(month_key) ON DELETE CASCADE ON UPDATE CASCADE` | Parent month |
-| `category_id` | `TEXT` | `NOT NULL`, `FK -> categories(id) ON DELETE RESTRICT ON UPDATE CASCADE` | Category key |
-| `cap_cents` | `INTEGER` | `NOT NULL CHECK (cap_cents >= 0)` | Monthly cap in minor units (`0` = unset) |
-| `warning_threshold_bps` | `INTEGER` | `NOT NULL DEFAULT 8000 CHECK (BETWEEN 100 AND 10000)` | Basis points (`8000` = 80%) |
-| `created_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
-| `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
-| *Unique* | | `UNIQUE (month_key, category_id)` | One cap per category per month |
+### `budgets` (v1, extended in v3)
+- `id INTEGER PRIMARY KEY AUTOINCREMENT`
+- `month_key TEXT NOT NULL` (`FK -> months(month_key) ON DELETE CASCADE ON UPDATE CASCADE`)
+- `category_id TEXT NOT NULL` (`FK -> categories(id) ON DELETE RESTRICT ON UPDATE CASCADE`)
+- `cap_cents INTEGER NOT NULL CHECK (cap_cents >= 0)`
+- `warning_threshold_bps INTEGER NOT NULL DEFAULT 8000 CHECK (BETWEEN 100 AND 10000)`
+- `created_at_ms INTEGER NOT NULL`
+- `updated_at_ms INTEGER NOT NULL`
+- `sync_id TEXT` *(v3)* — deterministic `${month_key}_${category_id}`
+- `user_id TEXT` *(v3)* — owning Firebase UID (nullable for unclaimed local rows)
+- `sync_status TEXT NOT NULL DEFAULT 'pending'` *(v3)* — `'pending'` or `'synced'`
+- `UNIQUE (month_key, category_id)`
 
-### `expenses`
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `id` | `INTEGER` | `PRIMARY KEY AUTOINCREMENT` | Row ID |
-| `month_key` | `TEXT` | `NOT NULL`, `FK -> months(month_key) ON DELETE RESTRICT ON UPDATE CASCADE` | Derived from `expense_date` (`YYYY-MM`) |
-| `category_id` | `TEXT` | `NOT NULL`, `FK -> categories(id) ON DELETE RESTRICT ON UPDATE CASCADE` | Category key |
-| `title` | `TEXT` | `NOT NULL CHECK (length(trim(title)) > 0)` | Non-empty description |
-| `amount_cents` | `INTEGER` | `NOT NULL CHECK (amount_cents > 0)` | Strictly positive minor units |
-| `expense_date` | `TEXT` | `NOT NULL CHECK (GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | Local calendar date `'YYYY-MM-DD'` |
-| `note` | `TEXT` | Nullable | Optional user memo |
-| `created_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
-| `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+### `expenses` (v1, extended in v3)
+- `id INTEGER PRIMARY KEY AUTOINCREMENT`
+- `month_key TEXT NOT NULL` (`FK -> months(month_key) ON DELETE RESTRICT ON UPDATE CASCADE`)
+- `category_id TEXT NOT NULL` (`FK -> categories(id) ON DELETE RESTRICT ON UPDATE CASCADE`)
+- `title TEXT NOT NULL CHECK (length(trim(title)) > 0)`
+- `amount_cents INTEGER NOT NULL CHECK (amount_cents > 0)`
+- `expense_date TEXT NOT NULL` (`'YYYY-MM-DD'`)
+- `note TEXT`
+- `created_at_ms INTEGER NOT NULL`
+- `updated_at_ms INTEGER NOT NULL`
+- `sync_id TEXT` *(v3)* — UUID v4 unique document ID for Firestore (`UNIQUE INDEX idx_expenses_sync_id`)
+- `user_id TEXT` *(v3)* — owning Firebase UID
+- `sync_status TEXT NOT NULL DEFAULT 'pending'` *(v3)* — `'pending'` or `'synced'`
+- `is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1))` *(v3)* — soft-delete tombstone for cloud propagation
 
-### `app_settings` (Added in v2)
-| Column | Type | Constraints | Notes |
-|---|---|---|---|
-| `setting_key` | `TEXT` | `PRIMARY KEY` | e.g., `'theme_mode'` |
-| `setting_value` | `TEXT` | `NOT NULL` | `'system'`, `'light'`, `'dark'` |
-| `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+### `app_settings` (v2)
+- `setting_key TEXT PRIMARY KEY` (e.g. `'theme_mode'`, `'last_sync_ms_<uid>'`)
+- `setting_value TEXT NOT NULL`
+- `updated_at_ms INTEGER NOT NULL`
 
-### Indexes
-- `idx_expenses_month_date` ON `expenses(month_key, expense_date DESC, created_at_ms DESC)`
-- `idx_expenses_month_category` ON `expenses(month_key, category_id)`
-- `idx_budgets_month` ON `budgets(month_key)`
+## 3. Firestore Collection Structure
+- `users/{uid}/expenses/{syncId}`:
+  `month_key`, `category_id`, `title`, `amount_cents`, `expense_date`, `note`, `created_at_ms`, `updated_at_ms`, `is_deleted`
+- `users/{uid}/budgets/{monthKey}_{categoryId}`:
+  `month_key`, `category_id`, `cap_cents`, `warning_threshold_bps`, `created_at_ms`, `updated_at_ms`
 
-## 3. Query & Transaction Conventions
-1. **Always Parameterize:** Pass values via `whereArgs` / positional `?` placeholders. Never interpolate strings into SQL.
-2. **Ensure Parent Month Exists:** Any `INSERT` or `UPDATE` into `expenses` or `budgets` MUST run inside `db.transaction` and first execute `INSERT OR IGNORE INTO months (...)`.
-3. **Integer Math Only:** Aggregations use `COALESCE(SUM(amount_cents), 0)` in SQL and cross-multiplied basis-point math (`spent * 10000 >= cap * thresholdBps`) in Dart.
-4. **Safe `.db` Backup & Restore Lifecycle:**
-   - **Export:** Call `AppDatabase.instance.checkpointAndClose()` (executes `PRAGMA wal_checkpoint(TRUNCATE)` and closes the handle) before copying bytes; call `reopen()` in `finally`.
-   - **Import:** Stage picked file in temp storage, verify `AppConfig.sqliteMagicHeaderBytes`, open read-only to verify `PRAGMA integrity_check == 'ok'`, verify all 4 tables exist and `PRAGMA user_version <= AppConfig.databaseVersion`, close active DB, delete `-wal`/`-shm` sidecars, atomically replace live `.db` with rollback backup, then `reopen()`.
+## 4. Query & Sync Rules
+1. Local UI queries MUST filter `is_deleted = 0` AND `(user_id IS NULL OR user_id = ?)` (when signed in) so soft-deleted tombstones and other accounts' records remain hidden.
+2. Deleting an expense locally sets `is_deleted = 1, sync_status = 'pending', updated_at_ms = now` instead of hard-deleting, allowing sync to propagate the deletion to Firestore.
+3. Cloud merges compare `updated_at_ms` inside `db.transaction(...)` (Last-Write-Wins) before updating local SQLite rows and setting `sync_status = 'synced'`.

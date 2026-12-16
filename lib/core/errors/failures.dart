@@ -16,3 +16,11 @@ final class ValidationFailure extends Failure {
 final class BackupFailure extends Failure {
   const BackupFailure(super.message);
 }
+
+final class AuthFailure extends Failure {
+  const AuthFailure(super.message);
+}
+
+final class SyncFailure extends Failure {
+  const SyncFailure(super.message);
+}

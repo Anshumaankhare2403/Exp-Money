@@ -11,9 +11,13 @@ class BudgetRepositoryImpl implements BudgetRepository {
 
   @override
   Future<Map<ExpenseCategory, BudgetCap>> getCapsForMonth(
-    String monthKey,
-  ) async {
-    final models = await _localDataSource.fetchCapsForMonth(monthKey);
+    String monthKey, {
+    String? userId,
+  }) async {
+    final models = await _localDataSource.fetchCapsForMonth(
+      monthKey,
+      userId: userId,
+    );
     return <ExpenseCategory, BudgetCap>{
       for (final model in models)
         ExpenseCategory.fromId(model.categoryId): model.toEntity(),
@@ -32,11 +36,13 @@ class BudgetRepositoryImpl implements BudgetRepository {
   Future<void> copyCapsIfMissing({
     required String sourceMonthKey,
     required String targetMonthKey,
+    String? userId,
   }) {
     return _localDataSource.copyCapsIfMissing(
       sourceMonthKey: sourceMonthKey,
       targetMonthKey: targetMonthKey,
       nowMs: DateTime.now().millisecondsSinceEpoch,
+      userId: userId,
     );
   }
 }

@@ -6,10 +6,18 @@ abstract final class AppConfig {
   // Local SQLite Configuration
   static const String databaseDirectoryName = 'database';
   static const String databaseFileName = 'exp_money.db';
-  static const int databaseVersion = 2;
+  static const int databaseVersion = 3;
 
   // App Settings Keys
   static const String settingThemeModeKey = 'theme_mode';
+  static const String settingLastSyncPrefix = 'last_sync_ms_';
+
+  // Cloud Sync & Firestore Constants
+  static const String syncStatusPending = 'pending';
+  static const String syncStatusSynced = 'synced';
+  static const String firestoreUsersCollection = 'users';
+  static const String firestoreExpensesCollection = 'expenses';
+  static const String firestoreBudgetsCollection = 'budgets';
 
   // Core Seeded Category IDs (immutable primary domain keys)
   static const String categoryFixedId = 'fixed';

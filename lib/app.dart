@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
+import 'package:exp_money/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:exp_money/features/budgets/presentation/screens/budget_settings_screen.dart';
 import 'package:exp_money/features/expenses/presentation/screens/dashboard_screen.dart';
@@ -88,8 +90,29 @@ class _BrandedLaunchGateState extends State<_BrandedLaunchGate> {
         switchOutCurve: Curves.easeInCubic,
         child: _showSplash
             ? const _BrandedSplashScreen(key: ValueKey<String>('splash'))
-            : const _AppShell(key: ValueKey<String>('shell')),
+            : const _AuthGate(key: ValueKey<String>('auth_gate')),
       ),
+    );
+  }
+}
+
+class _AuthGate extends ConsumerWidget {
+  const _AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authStateProvider);
+    final localBypass = ref.watch(localOfflineBypassProvider);
+
+    return authState.when(
+      data: (user) {
+        if (user != null || localBypass) {
+          return const _AppShell();
+        }
+        return const SignInScreen();
+      },
+      loading: () => const _BrandedSplashScreen(),
+      error: (_, _) => localBypass ? const _AppShell() : const SignInScreen(),
     );
   }
 }
@@ -129,7 +152,7 @@ class _BrandedSplashScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '100% Offline • Local SQLite',
+                  'Offline-First • Cloud Sync Ready',
                   style: TextStyle(
                     color: brand.heroForeground,
                     fontWeight: FontWeight.w700,
@@ -147,7 +170,7 @@ class _BrandedSplashScreen extends StatelessWidget {
 }
 
 class _AppShell extends StatefulWidget {
-  const _AppShell({super.key});
+  const _AppShell();
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -191,8 +214,8 @@ class _AppShellState extends State<_AppShell> {
               label: 'Budgets',
             ),
             NavigationDestination(
-              icon: Icon(Icons.cloud_off_outlined),
-              selectedIcon: Icon(Icons.cloud_off_rounded),
+              icon: Icon(Icons.cloud_sync_outlined),
+              selectedIcon: Icon(Icons.cloud_sync_rounded),
               label: 'Backup',
             ),
           ],

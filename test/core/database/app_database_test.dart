@@ -129,9 +129,17 @@ void main() {
     );
     try {
       final db = await upgradedAppDb.database;
+      final versionRows = await db.rawQuery('PRAGMA user_version;');
+      expect(versionRows.single.values.first, 3);
+
       final expenses = await db.query(DatabaseSchema.tableExpenses);
       expect(expenses.length, 1);
       expect(expenses.single[DatabaseSchema.colTitle], 'Coffee');
+      expect(
+        (expenses.single[DatabaseSchema.colSyncId] as String?)?.isNotEmpty,
+        isTrue,
+      );
+      expect(expenses.single[DatabaseSchema.colIsDeleted], 0);
 
       final prefs = SqliteThemePreferences(upgradedAppDb);
       expect(await prefs.loadThemeMode(), ThemeMode.system);

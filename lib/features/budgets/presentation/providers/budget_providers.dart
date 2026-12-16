@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/budgets/data/datasources/budget_local_data_source.dart';
 import 'package:exp_money/features/budgets/data/repositories/budget_repository_impl.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
@@ -9,6 +12,7 @@ import 'package:exp_money/features/budgets/domain/repositories/budget_repository
 import 'package:exp_money/features/budgets/domain/services/budget_calculation_service.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'budget_providers.g.dart';
@@ -33,7 +37,10 @@ Future<Map<ExpenseCategory, BudgetCap>> monthlyBudgetCaps(
   Ref ref,
   String monthKey,
 ) {
-  return ref.watch(budgetRepositoryProvider).getCapsForMonth(monthKey);
+  final userId = ref.watch(currentUserIdProvider);
+  return ref
+      .watch(budgetRepositoryProvider)
+      .getCapsForMonth(monthKey, userId: userId);
 }
 
 @riverpod
@@ -72,6 +79,7 @@ class BudgetCapActions extends _$BudgetCapActions {
     int warningThresholdBps = AppConfig.defaultWarningThresholdBps,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final userId = ref.read(currentUserIdProvider);
     final cap = BudgetCap(
       monthKey: monthKey,
       category: category,
@@ -79,19 +87,24 @@ class BudgetCapActions extends _$BudgetCapActions {
       warningThresholdBps: warningThresholdBps,
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
+      userId: userId,
     );
     await ref.read(budgetRepositoryProvider).upsertCap(cap);
     ref.invalidate(monthlyBudgetCapsProvider(monthKey));
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 
   Future<void> copyFromPreviousMonth(String targetMonthKey) async {
     final previousMonth = MonthKeyUtils.shiftMonth(targetMonthKey, -1);
+    final userId = ref.read(currentUserIdProvider);
     await ref
         .read(budgetRepositoryProvider)
         .copyCapsIfMissing(
           sourceMonthKey: previousMonth,
           targetMonthKey: targetMonthKey,
+          userId: userId,
         );
     ref.invalidate(monthlyBudgetCapsProvider(targetMonthKey));
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 }

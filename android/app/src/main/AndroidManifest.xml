@@ -1,9 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!--
-      STRICTLY OFFLINE:
-      - No android.permission.INTERNET in main/release manifest (debug/profile keep DevTools support).
-      - No READ/WRITE_EXTERNAL_STORAGE; backup/restore uses Android Storage Access Framework (SAF).
+      Firebase Auth + Cloud Firestore sync requires INTERNET.
+      No legacy storage permissions; local .db/.csv/.xlsx export uses Android SAF.
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="ExpMoney"
         android:name="${applicationName}"

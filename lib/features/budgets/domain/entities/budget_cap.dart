@@ -11,6 +11,9 @@ class BudgetCap {
     required this.updatedAtMs,
     this.id,
     this.warningThresholdBps = AppConfig.defaultWarningThresholdBps,
+    this.syncId,
+    this.userId,
+    this.syncStatus = AppConfig.syncStatusPending,
   });
 
   final int? id;
@@ -20,6 +23,9 @@ class BudgetCap {
   final int warningThresholdBps;
   final int createdAtMs;
   final int updatedAtMs;
+  final String? syncId;
+  final String? userId;
+  final String syncStatus;
 
   @override
   bool operator ==(Object other) {
@@ -31,7 +37,10 @@ class BudgetCap {
         other.capCents == capCents &&
         other.warningThresholdBps == warningThresholdBps &&
         other.createdAtMs == createdAtMs &&
-        other.updatedAtMs == updatedAtMs;
+        other.updatedAtMs == updatedAtMs &&
+        other.syncId == syncId &&
+        other.userId == userId &&
+        other.syncStatus == syncStatus;
   }
 
   @override
@@ -43,5 +52,8 @@ class BudgetCap {
     warningThresholdBps,
     createdAtMs,
     updatedAtMs,
+    syncId,
+    userId,
+    syncStatus,
   );
 }

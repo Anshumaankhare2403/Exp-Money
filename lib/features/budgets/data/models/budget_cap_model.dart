@@ -1,3 +1,4 @@
+import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/database_schema.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
@@ -11,6 +12,9 @@ class BudgetCapModel {
     required this.warningThresholdBps,
     required this.createdAtMs,
     required this.updatedAtMs,
+    this.syncId,
+    this.userId,
+    this.syncStatus = AppConfig.syncStatusPending,
   });
 
   factory BudgetCapModel.fromRow(Map<String, Object?> row) {
@@ -23,6 +27,11 @@ class BudgetCapModel {
           .toInt(),
       createdAtMs: (row[DatabaseSchema.colCreatedAtMs]! as num).toInt(),
       updatedAtMs: (row[DatabaseSchema.colUpdatedAtMs]! as num).toInt(),
+      syncId: row[DatabaseSchema.colSyncId] as String?,
+      userId: row[DatabaseSchema.colUserId] as String?,
+      syncStatus:
+          (row[DatabaseSchema.colSyncStatus] as String?) ??
+          AppConfig.syncStatusPending,
     );
   }
 
@@ -35,6 +44,9 @@ class BudgetCapModel {
       warningThresholdBps: entity.warningThresholdBps,
       createdAtMs: entity.createdAtMs,
       updatedAtMs: entity.updatedAtMs,
+      syncId: entity.syncId ?? '${entity.monthKey}_${entity.category.id}',
+      userId: entity.userId,
+      syncStatus: entity.syncStatus,
     );
   }
 
@@ -45,6 +57,9 @@ class BudgetCapModel {
   final int warningThresholdBps;
   final int createdAtMs;
   final int updatedAtMs;
+  final String? syncId;
+  final String? userId;
+  final String syncStatus;
 
   BudgetCap toEntity() {
     return BudgetCap(
@@ -55,6 +70,9 @@ class BudgetCapModel {
       warningThresholdBps: warningThresholdBps,
       createdAtMs: createdAtMs,
       updatedAtMs: updatedAtMs,
+      syncId: syncId,
+      userId: userId,
+      syncStatus: syncStatus,
     );
   }
 }

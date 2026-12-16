@@ -23,6 +23,7 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 typedef SaveBackupBytes =
     Future<Uri?> Function({
@@ -451,6 +452,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
           note: note,
           createdAtMs: createdAtMs,
           updatedAtMs: nowMs,
+          syncId: const Uuid().v4(),
         ),
       );
     }
@@ -475,7 +477,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       }
 
       final countRows = await db.rawQuery(
-        'SELECT COUNT(*) AS cnt FROM ${DatabaseSchema.tableExpenses}',
+        'SELECT COUNT(*) AS cnt FROM ${DatabaseSchema.tableExpenses} WHERE ${DatabaseSchema.colIsDeleted} = 0',
       );
       final expenseCount = (countRows.single['cnt']! as num).toInt();
 
@@ -617,6 +619,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       final db = await _appDatabase.database;
       final rows = await db.query(
         DatabaseSchema.tableExpenses,
+        where: '${DatabaseSchema.colIsDeleted} = 0',
         orderBy:
             '${DatabaseSchema.colExpenseDate} ASC, ${DatabaseSchema.colId} ASC',
       );
@@ -656,6 +659,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       final db = await _appDatabase.database;
       final expenseRows = await db.query(
         DatabaseSchema.tableExpenses,
+        where: '${DatabaseSchema.colIsDeleted} = 0',
         orderBy:
             '${DatabaseSchema.colExpenseDate} ASC, ${DatabaseSchema.colId} ASC',
       );

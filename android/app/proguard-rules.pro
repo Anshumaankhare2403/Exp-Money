@@ -10,3 +10,10 @@
 # Keep JNI / reflection entry points used by SQLite & FilePicker plugins
 -keep class com.tekartik.sqflite.** { *; }
 -keep class com.mr.flutter.plugin.filepicker.** { *; }
+
+# Firebase & Google Play Services / Credential Manager keep rules
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.** { *; }
