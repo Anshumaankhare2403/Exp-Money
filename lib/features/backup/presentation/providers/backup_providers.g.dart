@@ -127,7 +127,7 @@ final class BackupControllerProvider
   BackupController create() => BackupController();
 }
 
-String _$backupControllerHash() => r'71af75faa01a8a77b1dac8f3bf939cc551401955';
+String _$backupControllerHash() => r'91b04dd9ca482118aa11e112a66c6271994d9305';
 
 abstract class _$BackupController
     extends $AsyncNotifier<BackupOperationResult?> {

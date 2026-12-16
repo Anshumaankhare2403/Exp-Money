@@ -1,3 +1,4 @@
+import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/database_schema.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
@@ -14,6 +15,10 @@ class ExpenseModel {
     required this.note,
     required this.createdAtMs,
     required this.updatedAtMs,
+    this.syncId,
+    this.userId,
+    this.syncStatus = AppConfig.syncStatusPending,
+    this.isDeleted = false,
   });
 
   factory ExpenseModel.fromRow(Map<String, Object?> row) {
@@ -27,6 +32,13 @@ class ExpenseModel {
       note: row[DatabaseSchema.colNote] as String?,
       createdAtMs: (row[DatabaseSchema.colCreatedAtMs]! as num).toInt(),
       updatedAtMs: (row[DatabaseSchema.colUpdatedAtMs]! as num).toInt(),
+      syncId: row[DatabaseSchema.colSyncId] as String?,
+      userId: row[DatabaseSchema.colUserId] as String?,
+      syncStatus:
+          (row[DatabaseSchema.colSyncStatus] as String?) ??
+          AppConfig.syncStatusPending,
+      isDeleted:
+          ((row[DatabaseSchema.colIsDeleted] as num?)?.toInt() ?? 0) == 1,
     );
   }
 
@@ -42,6 +54,10 @@ class ExpenseModel {
       note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
       createdAtMs: entity.createdAtMs,
       updatedAtMs: entity.updatedAtMs,
+      syncId: entity.syncId,
+      userId: entity.userId,
+      syncStatus: entity.syncStatus,
+      isDeleted: entity.isDeleted,
     );
   }
 
@@ -54,6 +70,10 @@ class ExpenseModel {
   final String? note;
   final int createdAtMs;
   final int updatedAtMs;
+  final String? syncId;
+  final String? userId;
+  final String syncStatus;
+  final bool isDeleted;
 
   Map<String, Object?> toInsertMap() {
     return <String, Object?>{
@@ -65,6 +85,10 @@ class ExpenseModel {
       DatabaseSchema.colNote: note,
       DatabaseSchema.colCreatedAtMs: createdAtMs,
       DatabaseSchema.colUpdatedAtMs: updatedAtMs,
+      DatabaseSchema.colSyncId: syncId,
+      DatabaseSchema.colUserId: userId,
+      DatabaseSchema.colSyncStatus: syncStatus,
+      DatabaseSchema.colIsDeleted: isDeleted ? 1 : 0,
     };
   }
 
@@ -77,6 +101,9 @@ class ExpenseModel {
       DatabaseSchema.colExpenseDate: expenseDate,
       DatabaseSchema.colNote: note,
       DatabaseSchema.colUpdatedAtMs: updatedAtMs,
+      DatabaseSchema.colUserId: userId,
+      DatabaseSchema.colSyncStatus: syncStatus,
+      DatabaseSchema.colIsDeleted: isDeleted ? 1 : 0,
     };
   }
 
@@ -91,6 +118,10 @@ class ExpenseModel {
       note: note,
       createdAtMs: createdAtMs,
       updatedAtMs: updatedAtMs,
+      syncId: syncId,
+      userId: userId,
+      syncStatus: syncStatus,
+      isDeleted: isDeleted,
     );
   }
 }

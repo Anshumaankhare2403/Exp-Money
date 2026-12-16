@@ -3,6 +3,7 @@ import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:exp_money/core/widgets/brand_logo_badge.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/budgets/domain/entities/monthly_budget_summary.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/budgets/presentation/widgets/budget_cards.dart';
@@ -11,6 +12,7 @@ import 'package:exp_money/features/expenses/domain/entities/expense_category.dar
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:exp_money/features/expenses/presentation/screens/add_edit_expense_screen.dart';
 import 'package:exp_money/features/expenses/presentation/widgets/expense_tile.dart';
+import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,6 +42,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final monthKey = ref.watch(selectedMonthKeyProvider);
     final summaryAsync = ref.watch(monthlyBudgetSummaryProvider(monthKey));
     final expensesAsync = ref.watch(monthlyExpensesProvider(monthKey));
+    final authUser = ref.watch(authStateProvider).value;
+    final syncState = ref.watch(syncControllerProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -67,7 +71,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                       Text(
-                        'Offline Tracker',
+                        authUser?.email ?? 'Local SQLite Mode',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -75,6 +81,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     ],
                   ),
                 ),
+                if (authUser != null) ...<Widget>[
+                  IconButton(
+                    tooltip: 'Sync with Firebase Cloud',
+                    onPressed: syncState.isLoading
+                        ? null
+                        : () => ref
+                              .read(syncControllerProvider.notifier)
+                              .syncNow(),
+                    icon: syncState.isLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded),
+                  ),
+                ],
                 _ThemeToggleButton(
                   isDark: theme.brightness == Brightness.dark,
                   onPressed: () => ref

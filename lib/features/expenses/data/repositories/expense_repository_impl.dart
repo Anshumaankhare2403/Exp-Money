@@ -13,19 +13,25 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
   Future<List<Expense>> getExpensesByMonth(
     String monthKey, {
     ExpenseCategory? category,
+    String? userId,
   }) async {
     final models = await _localDataSource.fetchByMonth(
       monthKey,
       categoryId: category?.id,
+      userId: userId,
     );
     return models.map((model) => model.toEntity()).toList(growable: false);
   }
 
   @override
   Future<Map<ExpenseCategory, int>> getCategoryTotalsForMonth(
-    String monthKey,
-  ) async {
-    final rawTotals = await _localDataSource.sumByCategoryForMonth(monthKey);
+    String monthKey, {
+    String? userId,
+  }) async {
+    final rawTotals = await _localDataSource.sumByCategoryForMonth(
+      monthKey,
+      userId: userId,
+    );
     return <ExpenseCategory, int>{
       for (final category in ExpenseCategory.values)
         category: rawTotals[category.id] ?? 0,

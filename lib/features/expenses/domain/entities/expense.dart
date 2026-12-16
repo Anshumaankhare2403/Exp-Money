@@ -1,6 +1,7 @@
+import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 
-/// Immutable domain entity representing a single logged offline expense.
+/// Immutable domain entity representing a single logged expense.
 class Expense {
   const Expense({
     required this.monthKey,
@@ -12,6 +13,10 @@ class Expense {
     required this.updatedAtMs,
     this.id,
     this.note,
+    this.syncId,
+    this.userId,
+    this.syncStatus = AppConfig.syncStatusPending,
+    this.isDeleted = false,
   });
 
   final int? id;
@@ -23,6 +28,10 @@ class Expense {
   final String? note;
   final int createdAtMs;
   final int updatedAtMs;
+  final String? syncId;
+  final String? userId;
+  final String syncStatus;
+  final bool isDeleted;
 
   Expense copyWith({
     int? id,
@@ -35,6 +44,10 @@ class Expense {
     bool clearNote = false,
     int? createdAtMs,
     int? updatedAtMs,
+    String? syncId,
+    String? userId,
+    String? syncStatus,
+    bool? isDeleted,
   }) {
     return Expense(
       id: id ?? this.id,
@@ -46,6 +59,10 @@ class Expense {
       note: clearNote ? null : (note ?? this.note),
       createdAtMs: createdAtMs ?? this.createdAtMs,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      syncId: syncId ?? this.syncId,
+      userId: userId ?? this.userId,
+      syncStatus: syncStatus ?? this.syncStatus,
+      isDeleted: isDeleted ?? this.isDeleted,
     );
   }
 
@@ -61,7 +78,11 @@ class Expense {
         other.expenseDate == expenseDate &&
         other.note == note &&
         other.createdAtMs == createdAtMs &&
-        other.updatedAtMs == updatedAtMs;
+        other.updatedAtMs == updatedAtMs &&
+        other.syncId == syncId &&
+        other.userId == userId &&
+        other.syncStatus == syncStatus &&
+        other.isDeleted == isDeleted;
   }
 
   @override
@@ -75,5 +96,9 @@ class Expense {
     note,
     createdAtMs,
     updatedAtMs,
+    syncId,
+    userId,
+    syncStatus,
+    isDeleted,
   );
 }

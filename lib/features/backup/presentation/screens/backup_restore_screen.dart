@@ -1,10 +1,13 @@
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/widgets/brand_logo_badge.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
+import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 class BackupRestoreScreen extends ConsumerWidget {
   const BackupRestoreScreen({super.key});
@@ -70,6 +73,9 @@ class BackupRestoreScreen extends ConsumerWidget {
     final backupState = ref.watch(backupControllerProvider);
     final controller = ref.read(backupControllerProvider.notifier);
     final themeMode = ref.watch(appThemeModeProvider);
+    final authUser = ref.watch(authStateProvider).value;
+    final authActionState = ref.watch(authControllerProvider);
+    final syncState = ref.watch(syncControllerProvider);
     final isBusy = backupState.isLoading;
     final brand = context.brandColors;
     final theme = Theme.of(context);
@@ -80,7 +86,7 @@ class BackupRestoreScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: <Widget>[
             Text(
-              'Offline Backup & Restore',
+              'Account, Sync & Backup',
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -101,7 +107,11 @@ class BackupRestoreScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          '100% On-Device Privacy',
+                          authUser != null
+                              ? (authUser.displayName?.isNotEmpty == true
+                                    ? authUser.displayName!
+                                    : (authUser.email ?? 'Signed-In Account'))
+                              : 'Local SQLite Mode',
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: brand.heroForeground,
                             fontWeight: FontWeight.w800,
@@ -109,7 +119,9 @@ class BackupRestoreScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'All backups save locally via Android Storage Access Framework. Zero cloud sync.',
+                          authUser != null
+                              ? '${authUser.email ?? authUser.uid} • Offline-first with Cloud Firestore sync'
+                              : 'Offline SQLite storage active. Sign in anytime to sync across devices.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: brand.heroForeground.withValues(alpha: 0.85),
                           ),
@@ -121,6 +133,112 @@ class BackupRestoreScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Account & Cloud Sync',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (authUser != null) ...<Widget>[
+                      ref
+                          .watch(lastSyncTimeProvider(authUser.uid))
+                          .when(
+                            data: (lastSync) => Text(
+                              lastSync == null
+                                  ? 'Not synced with Firestore yet.'
+                                  : 'Last synced: ${DateFormat('MMM d, h:mm a').format(lastSync)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, _) => const SizedBox.shrink(),
+                          ),
+                      if (syncState.hasError) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Text(
+                          '${syncState.error}',
+                          style: TextStyle(
+                            color: brand.dangerAccent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: syncState.isLoading
+                                  ? null
+                                  : () async {
+                                      final summary = await ref
+                                          .read(syncControllerProvider.notifier)
+                                          .syncNow();
+                                      if (context.mounted && summary != null) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              'Synced ${summary.pushedExpenses + summary.pushedBudgets} pushed, ${summary.pulledExpenses + summary.pulledBudgets} pulled.',
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                              icon: const Icon(Icons.sync_rounded),
+                              label: Text(
+                                syncState.isLoading ? 'Syncing...' : 'Sync Now',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: authActionState.isLoading
+                                  ? null
+                                  : () => ref
+                                        .read(authControllerProvider.notifier)
+                                        .signOut(),
+                              icon: const Icon(Icons.logout_rounded),
+                              label: const Text('Sign Out'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else ...<Widget>[
+                      Text(
+                        'Sign in with Email or Google to enable Firebase Cloud Firestore sync.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => ref
+                              .read(localOfflineBypassProvider.notifier)
+                              .disable(),
+                          icon: const Icon(Icons.login_rounded),
+                          label: const Text('Sign In / Create Account'),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

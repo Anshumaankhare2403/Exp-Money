@@ -15,6 +15,10 @@ abstract final class DatabaseSchema {
   static const String colCategoryId = 'category_id';
   static const String colCreatedAtMs = 'created_at_ms';
   static const String colUpdatedAtMs = 'updated_at_ms';
+  static const String colSyncId = 'sync_id';
+  static const String colUserId = 'user_id';
+  static const String colSyncStatus = 'sync_status';
+  static const String colIsDeleted = 'is_deleted';
 
   // Categories Columns
   static const String colCategoryName = 'name';
@@ -150,6 +154,31 @@ abstract final class DatabaseSchema {
       $colUpdatedAtMs INTEGER NOT NULL
     )
   ''';
+
+  // v3 Cloud Sync Schema Additions
+  static const String alterBudgetsAddSyncId =
+      'ALTER TABLE $tableBudgets ADD COLUMN $colSyncId TEXT';
+  static const String alterBudgetsAddUserId =
+      'ALTER TABLE $tableBudgets ADD COLUMN $colUserId TEXT';
+  static const String alterBudgetsAddSyncStatus =
+      "ALTER TABLE $tableBudgets ADD COLUMN $colSyncStatus TEXT NOT NULL DEFAULT '${AppConfig.syncStatusPending}'";
+  static const String createIndexBudgetsSyncId =
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_sync_id ON $tableBudgets ($colSyncId)';
+  static const String createIndexBudgetsSyncPending =
+      'CREATE INDEX IF NOT EXISTS idx_budgets_sync_pending ON $tableBudgets ($colSyncStatus, $colUserId)';
+
+  static const String alterExpensesAddSyncId =
+      'ALTER TABLE $tableExpenses ADD COLUMN $colSyncId TEXT';
+  static const String alterExpensesAddUserId =
+      'ALTER TABLE $tableExpenses ADD COLUMN $colUserId TEXT';
+  static const String alterExpensesAddSyncStatus =
+      "ALTER TABLE $tableExpenses ADD COLUMN $colSyncStatus TEXT NOT NULL DEFAULT '${AppConfig.syncStatusPending}'";
+  static const String alterExpensesAddIsDeleted =
+      'ALTER TABLE $tableExpenses ADD COLUMN $colIsDeleted INTEGER NOT NULL DEFAULT 0 CHECK ($colIsDeleted IN (0, 1))';
+  static const String createIndexExpensesSyncId =
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_expenses_sync_id ON $tableExpenses ($colSyncId)';
+  static const String createIndexExpensesSyncPending =
+      'CREATE INDEX IF NOT EXISTS idx_expenses_sync_pending ON $tableExpenses ($colSyncStatus, $colUserId)';
 
   static const List<String> allV1DdlStatements = <String>[
     createCategoriesTable,

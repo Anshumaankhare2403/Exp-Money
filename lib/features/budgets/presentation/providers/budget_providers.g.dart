@@ -208,7 +208,7 @@ final class MonthlyBudgetCapsProvider
   }
 }
 
-String _$monthlyBudgetCapsHash() => r'eb6271db1e5211758cf6c190b143653acb605299';
+String _$monthlyBudgetCapsHash() => r'89aa4dd33c4dca649a0d938c9469b227a02f9245';
 
 final class MonthlyBudgetCapsFamily extends $Family
     with
@@ -334,7 +334,7 @@ final class BudgetCapActionsProvider
   BudgetCapActions create() => BudgetCapActions();
 }
 
-String _$budgetCapActionsHash() => r'b84c6fe499d8f770e0572d7dcb0b8cd972f30486';
+String _$budgetCapActionsHash() => r'eb9dfa9636d32c9f350718dcbbb90bb5bf054d2f';
 
 abstract class _$BudgetCapActions extends $AsyncNotifier<void> {
   FutureOr<void> build();

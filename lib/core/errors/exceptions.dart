@@ -6,7 +6,7 @@ sealed class AppException implements Exception {
   final Object? cause;
 
   @override
-  String toString() => '$runtimeType: $message';
+  String toString() => message;
 }
 
 final class LocalDatabaseException extends AppException {
@@ -19,4 +19,20 @@ final class BackupStorageException extends AppException {
 
 final class InvalidBackupFormatException extends AppException {
   const InvalidBackupFormatException(super.message, [super.cause]);
+}
+
+final class AuthOperationException extends AppException {
+  const AuthOperationException(super.message, [super.cause]);
+}
+
+final class FirebaseNotConfiguredException extends AppException {
+  const FirebaseNotConfiguredException([
+    super.message =
+        'Firebase is not configured yet. Add android/app/google-services.json and rebuild.',
+    super.cause,
+  ]);
+}
+
+final class CloudSyncException extends AppException {
+  const CloudSyncException(super.message, [super.cause]);
 }

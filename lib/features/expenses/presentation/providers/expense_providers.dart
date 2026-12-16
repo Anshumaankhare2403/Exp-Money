@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
 import 'package:exp_money/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:exp_money/features/expenses/domain/repositories/expense_repository.dart';
+import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'expense_providers.g.dart';
@@ -21,7 +25,10 @@ ExpenseRepository expenseRepository(Ref ref) {
 
 @riverpod
 Future<List<Expense>> monthlyExpenses(Ref ref, String monthKey) {
-  return ref.watch(expenseRepositoryProvider).getExpensesByMonth(monthKey);
+  final userId = ref.watch(currentUserIdProvider);
+  return ref
+      .watch(expenseRepositoryProvider)
+      .getExpensesByMonth(monthKey, userId: userId);
 }
 
 @riverpod
@@ -38,6 +45,7 @@ class ExpenseActions extends _$ExpenseActions {
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final monthKey = MonthKeyUtils.monthKeyFromExpenseDate(expenseDate);
+    final userId = ref.read(currentUserIdProvider);
     final expense = Expense(
       monthKey: monthKey,
       category: category,
@@ -47,10 +55,12 @@ class ExpenseActions extends _$ExpenseActions {
       note: note,
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
+      userId: userId,
     );
 
     await ref.read(expenseRepositoryProvider).createExpense(expense);
     ref.invalidate(monthlyExpensesProvider(monthKey));
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 
   Future<void> updateExpense({
@@ -63,6 +73,7 @@ class ExpenseActions extends _$ExpenseActions {
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final newMonthKey = MonthKeyUtils.monthKeyFromExpenseDate(expenseDate);
+    final userId = ref.read(currentUserIdProvider) ?? original.userId;
     final updated = original.copyWith(
       monthKey: newMonthKey,
       category: category,
@@ -72,6 +83,7 @@ class ExpenseActions extends _$ExpenseActions {
       note: note,
       clearNote: note == null || note.trim().isEmpty,
       updatedAtMs: nowMs,
+      userId: userId,
     );
 
     await ref.read(expenseRepositoryProvider).updateExpense(updated);
@@ -79,6 +91,7 @@ class ExpenseActions extends _$ExpenseActions {
     if (newMonthKey != original.monthKey) {
       ref.invalidate(monthlyExpensesProvider(newMonthKey));
     }
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 
   Future<void> deleteExpense(Expense expense) async {
@@ -88,5 +101,6 @@ class ExpenseActions extends _$ExpenseActions {
     }
     await ref.read(expenseRepositoryProvider).deleteExpense(id);
     ref.invalidate(monthlyExpensesProvider(expense.monthKey));
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 }

@@ -1,3 +1,4 @@
+import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/app_database.dart';
 import 'package:exp_money/core/database/database_schema.dart';
 import 'package:exp_money/core/errors/exceptions.dart';
@@ -5,7 +6,10 @@ import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
 import 'package:sqflite/sqflite.dart';
 
 abstract interface class BudgetLocalDataSource {
-  Future<List<BudgetCapModel>> fetchCapsForMonth(String monthKey);
+  Future<List<BudgetCapModel>> fetchCapsForMonth(
+    String monthKey, {
+    String? userId,
+  });
 
   Future<BudgetCapModel> upsertCap(BudgetCapModel model);
 
@@ -13,6 +17,7 @@ abstract interface class BudgetLocalDataSource {
     required String sourceMonthKey,
     required String targetMonthKey,
     required int nowMs,
+    String? userId,
   });
 }
 
@@ -22,13 +27,23 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
   final AppDatabase _appDatabase;
 
   @override
-  Future<List<BudgetCapModel>> fetchCapsForMonth(String monthKey) async {
+  Future<List<BudgetCapModel>> fetchCapsForMonth(
+    String monthKey, {
+    String? userId,
+  }) async {
     try {
       final db = await _appDatabase.database;
+      final userClause = userId != null
+          ? '(${DatabaseSchema.colUserId} = ? OR ${DatabaseSchema.colUserId} IS NULL)'
+          : '${DatabaseSchema.colUserId} IS NULL';
+      final args = userId != null
+          ? <Object?>[monthKey, userId]
+          : <Object?>[monthKey];
+
       final rows = await db.query(
         DatabaseSchema.tableBudgets,
-        where: '${DatabaseSchema.colMonthKey} = ?',
-        whereArgs: <Object?>[monthKey],
+        where: '${DatabaseSchema.colMonthKey} = ? AND $userClause',
+        whereArgs: args,
       );
       return rows.map(BudgetCapModel.fromRow).toList(growable: false);
     } on DatabaseException catch (e) {
@@ -40,6 +55,8 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
   Future<BudgetCapModel> upsertCap(BudgetCapModel model) async {
     try {
       final db = await _appDatabase.database;
+      final syncId = model.syncId ?? '${model.monthKey}_${model.categoryId}';
+
       final savedRow = await db.transaction((txn) async {
         await txn.insert(
           DatabaseSchema.tableMonths,
@@ -59,13 +76,19 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
             ${DatabaseSchema.colCapCents},
             ${DatabaseSchema.colWarningThresholdBps},
             ${DatabaseSchema.colCreatedAtMs},
-            ${DatabaseSchema.colUpdatedAtMs}
-          ) VALUES (?, ?, ?, ?, ?, ?)
+            ${DatabaseSchema.colUpdatedAtMs},
+            ${DatabaseSchema.colSyncId},
+            ${DatabaseSchema.colUserId},
+            ${DatabaseSchema.colSyncStatus}
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT (${DatabaseSchema.colMonthKey}, ${DatabaseSchema.colCategoryId})
           DO UPDATE SET
             ${DatabaseSchema.colCapCents} = excluded.${DatabaseSchema.colCapCents},
             ${DatabaseSchema.colWarningThresholdBps} = excluded.${DatabaseSchema.colWarningThresholdBps},
-            ${DatabaseSchema.colUpdatedAtMs} = excluded.${DatabaseSchema.colUpdatedAtMs}
+            ${DatabaseSchema.colUpdatedAtMs} = excluded.${DatabaseSchema.colUpdatedAtMs},
+            ${DatabaseSchema.colSyncId} = COALESCE(${DatabaseSchema.colSyncId}, excluded.${DatabaseSchema.colSyncId}),
+            ${DatabaseSchema.colUserId} = COALESCE(excluded.${DatabaseSchema.colUserId}, ${DatabaseSchema.colUserId}),
+            ${DatabaseSchema.colSyncStatus} = '${AppConfig.syncStatusPending}'
           ''',
           <Object?>[
             model.monthKey,
@@ -74,6 +97,9 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
             model.warningThresholdBps,
             model.createdAtMs,
             model.updatedAtMs,
+            syncId,
+            model.userId,
+            AppConfig.syncStatusPending,
           ],
         );
 
@@ -98,9 +124,24 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
     required String sourceMonthKey,
     required String targetMonthKey,
     required int nowMs,
+    String? userId,
   }) async {
     try {
       final db = await _appDatabase.database;
+      final userFilter = userId != null
+          ? '(${DatabaseSchema.colUserId} = ? OR ${DatabaseSchema.colUserId} IS NULL)'
+          : '${DatabaseSchema.colUserId} IS NULL';
+      final args = <Object?>[
+        targetMonthKey,
+        nowMs,
+        nowMs,
+        targetMonthKey,
+        userId,
+        AppConfig.syncStatusPending,
+        sourceMonthKey,
+        ?userId,
+      ];
+
       await db.transaction((txn) async {
         await txn.insert(
           DatabaseSchema.tableMonths,
@@ -120,7 +161,10 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
             ${DatabaseSchema.colCapCents},
             ${DatabaseSchema.colWarningThresholdBps},
             ${DatabaseSchema.colCreatedAtMs},
-            ${DatabaseSchema.colUpdatedAtMs}
+            ${DatabaseSchema.colUpdatedAtMs},
+            ${DatabaseSchema.colSyncId},
+            ${DatabaseSchema.colUserId},
+            ${DatabaseSchema.colSyncStatus}
           )
           SELECT
             ?,
@@ -128,11 +172,15 @@ class BudgetLocalDataSourceImpl implements BudgetLocalDataSource {
             ${DatabaseSchema.colCapCents},
             ${DatabaseSchema.colWarningThresholdBps},
             ?,
+            ?,
+            ? || '_' || ${DatabaseSchema.colCategoryId},
+            ?,
             ?
           FROM ${DatabaseSchema.tableBudgets}
           WHERE ${DatabaseSchema.colMonthKey} = ?
+            AND $userFilter
           ''',
-          <Object?>[targetMonthKey, nowMs, nowMs, sourceMonthKey],
+          args,
         );
       });
     } on DatabaseException catch (e) {

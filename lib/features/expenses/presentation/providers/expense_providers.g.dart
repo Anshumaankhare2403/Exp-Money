@@ -159,7 +159,7 @@ final class MonthlyExpensesProvider
   }
 }
 
-String _$monthlyExpensesHash() => r'762628cb6a292f1df3693cee6d565e2488be3f51';
+String _$monthlyExpensesHash() => r'8556a8e264945fc8bc1f1a83bba31b08bfd2097a';
 
 final class MonthlyExpensesFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<Expense>>, String> {
@@ -203,7 +203,7 @@ final class ExpenseActionsProvider
   ExpenseActions create() => ExpenseActions();
 }
 
-String _$expenseActionsHash() => r'24ec2c6f4efe922fd21b55fb4a902120859067bc';
+String _$expenseActionsHash() => r'a2f677462328a74d7e60c78d53b2669402d2a32d';
 
 abstract class _$ExpenseActions extends $AsyncNotifier<void> {
   FutureOr<void> build();
