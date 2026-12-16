@@ -56,6 +56,15 @@ class BackupController extends _$BackupController {
     return nextState.value;
   }
 
+  Future<BackupOperationResult?> exportExcel() async {
+    state = const AsyncLoading();
+    final nextState = await AsyncValue.guard(
+      () => ref.read(backupRepositoryProvider).exportExpensesExcel(),
+    );
+    state = nextState;
+    return nextState.value;
+  }
+
   Future<BackupOperationResult?> importCsv() async {
     state = const AsyncLoading();
     final nextState = await AsyncValue.guard(

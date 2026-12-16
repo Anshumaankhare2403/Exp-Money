@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:csv/csv.dart';
+import 'package:excel/excel.dart';
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/app_database.dart';
 import 'package:exp_money/core/database/database_schema.dart';
@@ -11,6 +12,10 @@ import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_format.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
+import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
+import 'package:exp_money/features/budgets/domain/entities/budget_alert_level.dart';
+import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
+import 'package:exp_money/features/budgets/domain/services/budget_calculation_service.dart';
 import 'package:exp_money/features/expenses/data/models/expense_model.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:file_picker/file_picker.dart';
@@ -45,6 +50,8 @@ abstract interface class BackupLocalDataSource {
   Future<BackupOperationResult?> importSqliteDatabase();
 
   Future<BackupOperationResult?> exportExpensesCsv();
+
+  Future<BackupOperationResult?> exportExpensesExcel();
 
   Future<BackupOperationResult?> importExpensesCsv();
 }
@@ -130,6 +137,222 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
         ],
     ];
     return csv.encode(rows);
+  }
+
+  /// Builds a multi-sheet `.xlsx` workbook (`Expenses` + `Monthly Summary`).
+  static Uint8List encodeExpensesToExcelBytes({
+    required List<ExpenseModel> expenses,
+    required List<BudgetCapModel> caps,
+  }) {
+    final workbook = Excel.createExcel();
+    const expensesSheetName = 'Expenses';
+    const summarySheetName = 'Monthly Summary';
+
+    final defaultSheet = workbook.getDefaultSheet();
+    if (defaultSheet != null && defaultSheet != expensesSheetName) {
+      workbook.rename(defaultSheet, expensesSheetName);
+    }
+    workbook.setDefaultSheet(expensesSheetName);
+
+    final headerStyle = CellStyle(
+      bold: true,
+      fontColorHex: ExcelColor.fromHexString('#FF17333D'),
+      backgroundColorHex: ExcelColor.fromHexString('#FF8BBBC9'),
+    );
+    final amountStyle = CellStyle(numberFormat: NumFormat.standard_39);
+    final totalBoldStyle = CellStyle(bold: true);
+    final totalAmountStyle = CellStyle(
+      bold: true,
+      numberFormat: NumFormat.standard_39,
+    );
+
+    final expensesSheet = workbook[expensesSheetName];
+    const expenseHeaders = <String>[
+      'ID',
+      'Month',
+      'Date',
+      'Category',
+      'Title',
+      'Amount',
+      'Amount (Cents)',
+      'Note',
+    ];
+    expensesSheet.appendRow(
+      expenseHeaders.map(TextCellValue.new).toList(growable: false),
+    );
+    for (var col = 0; col < expenseHeaders.length; col++) {
+      expensesSheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0))
+              .cellStyle =
+          headerStyle;
+    }
+
+    for (var i = 0; i < expenses.length; i++) {
+      final item = expenses[i];
+      final rowIndex = i + 1;
+      final categoryLabel =
+          ExpenseCategory.tryFromId(item.categoryId)?.label ?? item.categoryId;
+
+      expensesSheet.appendRow(<CellValue?>[
+        if (item.id != null) IntCellValue(item.id!) else TextCellValue(''),
+        TextCellValue(item.monthKey),
+        TextCellValue(item.expenseDate),
+        TextCellValue(categoryLabel),
+        TextCellValue(item.title),
+        DoubleCellValue(item.amountCents / AppConfig.minorUnitsPerMajor),
+        IntCellValue(item.amountCents),
+        TextCellValue(item.note ?? ''),
+      ]);
+
+      expensesSheet
+              .cell(
+                CellIndex.indexByColumnRow(
+                  columnIndex: 5,
+                  rowIndex: rowIndex,
+                ),
+              )
+              .cellStyle =
+          amountStyle;
+    }
+
+    // Sheet 2: Monthly Summary computed via pure integer minor-unit service
+    final summarySheet = workbook[summarySheetName];
+    const summaryHeaders = <String>[
+      'Month',
+      'Category',
+      'Spent',
+      'Budget Cap',
+      'Remaining',
+      'Status',
+    ];
+    summarySheet.appendRow(
+      summaryHeaders.map(TextCellValue.new).toList(growable: false),
+    );
+    for (var col = 0; col < summaryHeaders.length; col++) {
+      summarySheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0))
+              .cellStyle =
+          headerStyle;
+    }
+
+    final spentByMonth = <String, Map<ExpenseCategory, int>>{};
+    for (final item in expenses) {
+      final category = ExpenseCategory.tryFromId(item.categoryId);
+      if (category == null) continue;
+      final map = spentByMonth.putIfAbsent(
+        item.monthKey,
+        () => <ExpenseCategory, int>{},
+      );
+      map[category] = (map[category] ?? 0) + item.amountCents;
+    }
+
+    final capsByMonth = <String, Map<ExpenseCategory, BudgetCap>>{};
+    for (final cap in caps) {
+      final category = ExpenseCategory.tryFromId(cap.categoryId);
+      if (category == null) continue;
+      final map = capsByMonth.putIfAbsent(
+        cap.monthKey,
+        () => <ExpenseCategory, BudgetCap>{},
+      );
+      map[category] = cap.toEntity();
+    }
+
+    final monthKeys = <String>{
+      ...spentByMonth.keys,
+      ...capsByMonth.keys,
+    }.toList()..sort();
+
+    const calculator = BudgetCalculationService();
+    var summaryRowIndex = 1;
+    for (final monthKey in monthKeys) {
+      final monthlySummary = calculator.calculate(
+        monthKey: monthKey,
+        spentByCategoryCents:
+            spentByMonth[monthKey] ?? const <ExpenseCategory, int>{},
+        capsByCategory:
+            capsByMonth[monthKey] ?? const <ExpenseCategory, BudgetCap>{},
+      );
+
+      for (final category in ExpenseCategory.values) {
+        final catSummary = monthlySummary.categorySummaries[category]!;
+        final statusLabel = switch (catSummary.alertLevel) {
+          BudgetAlertLevel.unset => 'No cap',
+          BudgetAlertLevel.normal => 'On track',
+          BudgetAlertLevel.warning => 'Near cap',
+          BudgetAlertLevel.reached => 'Cap reached',
+          BudgetAlertLevel.exceeded => 'Over cap',
+        };
+
+        summarySheet.appendRow(<CellValue?>[
+          TextCellValue(monthKey),
+          TextCellValue(category.label),
+          DoubleCellValue(
+            catSummary.spentCents / AppConfig.minorUnitsPerMajor,
+          ),
+          DoubleCellValue(catSummary.capCents / AppConfig.minorUnitsPerMajor),
+          DoubleCellValue(
+            catSummary.remainingCents / AppConfig.minorUnitsPerMajor,
+          ),
+          TextCellValue(statusLabel),
+        ]);
+        for (final col in const <int>[2, 3, 4]) {
+          summarySheet
+                  .cell(
+                    CellIndex.indexByColumnRow(
+                      columnIndex: col,
+                      rowIndex: summaryRowIndex,
+                    ),
+                  )
+                  .cellStyle =
+              amountStyle;
+        }
+        summaryRowIndex++;
+      }
+
+      summarySheet.appendRow(<CellValue?>[
+        TextCellValue(monthKey),
+        TextCellValue('TOTAL'),
+        DoubleCellValue(
+          monthlySummary.totalExpenditureCents / AppConfig.minorUnitsPerMajor,
+        ),
+        DoubleCellValue(
+          monthlySummary.totalBudgetCapCents / AppConfig.minorUnitsPerMajor,
+        ),
+        DoubleCellValue(
+          monthlySummary.remainingBalanceCents / AppConfig.minorUnitsPerMajor,
+        ),
+        TextCellValue(monthlySummary.hasAnyAlert ? 'Alert active' : 'OK'),
+      ]);
+      for (final col in const <int>[0, 1, 5]) {
+        summarySheet
+                .cell(
+                  CellIndex.indexByColumnRow(
+                    columnIndex: col,
+                    rowIndex: summaryRowIndex,
+                  ),
+                )
+                .cellStyle =
+            totalBoldStyle;
+      }
+      for (final col in const <int>[2, 3, 4]) {
+        summarySheet
+                .cell(
+                  CellIndex.indexByColumnRow(
+                    columnIndex: col,
+                    rowIndex: summaryRowIndex,
+                  ),
+                )
+                .cellStyle =
+            totalAmountStyle;
+      }
+      summaryRowIndex++;
+    }
+
+    final encoded = workbook.encode();
+    if (encoded == null) {
+      throw const BackupStorageException('Failed to encode Excel workbook.');
+    }
+    return Uint8List.fromList(encoded);
   }
 
   /// Validates and parses CSV rows into [ExpenseModel] entries.
@@ -424,6 +647,58 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       rethrow;
     } on DatabaseException catch (e) {
       throw LocalDatabaseException('Failed to read expenses for CSV export', e);
+    }
+  }
+
+  @override
+  Future<BackupOperationResult?> exportExpensesExcel() async {
+    try {
+      final db = await _appDatabase.database;
+      final expenseRows = await db.query(
+        DatabaseSchema.tableExpenses,
+        orderBy:
+            '${DatabaseSchema.colExpenseDate} ASC, ${DatabaseSchema.colId} ASC',
+      );
+      final capRows = await db.query(
+        DatabaseSchema.tableBudgets,
+        orderBy: '${DatabaseSchema.colMonthKey} ASC',
+      );
+
+      final expenses = expenseRows
+          .map(ExpenseModel.fromRow)
+          .toList(growable: false);
+      final caps = capRows.map(BudgetCapModel.fromRow).toList(growable: false);
+      final bytes = encodeExpensesToExcelBytes(
+        expenses: expenses,
+        caps: caps,
+      );
+
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(_nowProvider());
+      final fileName =
+          '${AppConfig.excelExportFilePrefix}$timestamp.${AppConfig.excelBackupExtension}';
+
+      final savedUri = await _saveFile(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: AppConfig.excelMimeType,
+        dialogTitle: 'Export ExpMoney Excel Workbook',
+      );
+      if (savedUri == null) {
+        return null;
+      }
+
+      return BackupOperationResult(
+        format: BackupFormat.excel,
+        recordsProcessed: expenses.length,
+        savedFileName: fileName,
+      );
+    } on AppException {
+      rethrow;
+    } on DatabaseException catch (e) {
+      throw LocalDatabaseException(
+        'Failed to read expenses for Excel export',
+        e,
+      );
     }
   }
 

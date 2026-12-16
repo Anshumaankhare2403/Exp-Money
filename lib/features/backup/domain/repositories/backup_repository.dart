@@ -11,6 +11,9 @@ abstract interface class BackupRepository {
   /// Exports all expenses chronologically via `csv` and SAF `bytes`.
   Future<BackupOperationResult?> exportExpensesCsv();
 
+  /// Exports a multi-sheet Excel workbook (`.xlsx`) via SAF `bytes`.
+  Future<BackupOperationResult?> exportExpensesExcel();
+
   /// Imports validated CSV rows inside a single SQLite transaction.
   Future<BackupOperationResult?> importExpensesCsv();
 }

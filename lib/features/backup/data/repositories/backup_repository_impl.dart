@@ -20,6 +20,10 @@ class BackupRepositoryImpl implements BackupRepository {
       _localDataSource.exportExpensesCsv();
 
   @override
+  Future<BackupOperationResult?> exportExpensesExcel() =>
+      _localDataSource.exportExpensesExcel();
+
+  @override
   Future<BackupOperationResult?> importExpensesCsv() =>
       _localDataSource.importExpensesCsv();
 }

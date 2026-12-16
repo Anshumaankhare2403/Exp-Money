@@ -335,6 +335,63 @@ class BackupRestoreScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        CircleAvatar(
+                          backgroundColor: brand.unexpectedContainer,
+                          child: Icon(
+                            Icons.grid_on_rounded,
+                            color: brand.unexpectedAccent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                'Excel Workbook (.xlsx)',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                'Multi-sheet Excel file with Expenses and Monthly Summary.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: isBusy
+                            ? null
+                            : () => _runOperation(
+                                context,
+                                controller.exportExcel,
+                                'Excel export',
+                              ),
+                        icon: const Icon(Icons.table_view_rounded),
+                        label: const Text('Export .xlsx'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             if (isBusy) ...<Widget>[
               const SizedBox(height: 24),
               const Center(child: CircularProgressIndicator()),

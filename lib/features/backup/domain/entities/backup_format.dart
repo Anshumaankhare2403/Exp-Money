@@ -1,2 +1,2 @@
-/// Supported offline backup formats.
-enum BackupFormat { sqliteDb, csv }
+/// Supported offline backup and export formats.
+enum BackupFormat { sqliteDb, csv, excel }
