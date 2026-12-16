@@ -321,7 +321,7 @@ final class BudgetCapActionsProvider
         argument: null,
         retry: null,
         name: r'budgetCapActionsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -334,7 +334,7 @@ final class BudgetCapActionsProvider
   BudgetCapActions create() => BudgetCapActions();
 }
 
-String _$budgetCapActionsHash() => r'eb9dfa9636d32c9f350718dcbbb90bb5bf054d2f';
+String _$budgetCapActionsHash() => r'b08c277458fe201e0f937880c7e073ecb89f85bd';
 
 abstract class _$BudgetCapActions extends $AsyncNotifier<void> {
   FutureOr<void> build();

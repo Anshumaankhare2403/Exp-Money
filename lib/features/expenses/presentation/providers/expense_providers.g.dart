@@ -190,7 +190,7 @@ final class ExpenseActionsProvider
         argument: null,
         retry: null,
         name: r'expenseActionsProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -203,7 +203,7 @@ final class ExpenseActionsProvider
   ExpenseActions create() => ExpenseActions();
 }
 
-String _$expenseActionsHash() => r'a2f677462328a74d7e60c78d53b2669402d2a32d';
+String _$expenseActionsHash() => r'3f3102cce160dd7c03ef3f13913c6efcaf48bbf0';
 
 abstract class _$ExpenseActions extends $AsyncNotifier<void> {
   FutureOr<void> build();

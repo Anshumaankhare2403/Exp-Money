@@ -19,7 +19,7 @@ BackupRepository backupRepository(Ref ref) {
   return BackupRepositoryImpl(ref.watch(backupLocalDataSourceProvider));
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class BackupController extends _$BackupController {
   @override
   FutureOr<BackupOperationResult?> build() => null;
@@ -29,6 +29,9 @@ class BackupController extends _$BackupController {
     final nextState = await AsyncValue.guard(
       () => ref.read(backupRepositoryProvider).exportSqliteDatabase(),
     );
+    if (!ref.mounted) {
+      return nextState.value;
+    }
     state = nextState;
     return nextState.value;
   }
@@ -38,6 +41,9 @@ class BackupController extends _$BackupController {
     final nextState = await AsyncValue.guard(
       () => ref.read(backupRepositoryProvider).importSqliteDatabase(),
     );
+    if (!ref.mounted) {
+      return nextState.value;
+    }
     state = nextState;
     if (nextState.hasValue && nextState.value != null) {
       ref
@@ -52,6 +58,9 @@ class BackupController extends _$BackupController {
     final nextState = await AsyncValue.guard(
       () => ref.read(backupRepositoryProvider).exportExpensesCsv(),
     );
+    if (!ref.mounted) {
+      return nextState.value;
+    }
     state = nextState;
     return nextState.value;
   }
@@ -61,6 +70,9 @@ class BackupController extends _$BackupController {
     final nextState = await AsyncValue.guard(
       () => ref.read(backupRepositoryProvider).exportExpensesExcel(),
     );
+    if (!ref.mounted) {
+      return nextState.value;
+    }
     state = nextState;
     return nextState.value;
   }
@@ -70,6 +82,9 @@ class BackupController extends _$BackupController {
     final nextState = await AsyncValue.guard(
       () => ref.read(backupRepositoryProvider).importExpensesCsv(),
     );
+    if (!ref.mounted) {
+      return nextState.value;
+    }
     state = nextState;
     if (nextState.hasValue && nextState.value != null) {
       ref

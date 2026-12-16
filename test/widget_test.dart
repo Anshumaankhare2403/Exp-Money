@@ -4,6 +4,7 @@ import 'package:exp_money/core/theme/theme_preferences.dart';
 import 'package:exp_money/features/auth/domain/entities/auth_user.dart';
 import 'package:exp_money/features/auth/domain/repositories/auth_repository.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
+import 'package:exp_money/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_format.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/domain/repositories/backup_repository.dart';
@@ -48,6 +49,18 @@ class _FakeThemePreferences implements ThemePreferences {
 }
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(
+      const BudgetCap(
+        monthKey: '2026-12',
+        category: ExpenseCategory.fixed,
+        capCents: 0,
+        createdAtMs: 0,
+        updatedAtMs: 0,
+      ),
+    );
+  });
+
   late _MockExpenseRepository expenseRepository;
   late _MockBudgetRepository budgetRepository;
   late _MockBackupRepository backupRepository;
@@ -271,6 +284,91 @@ void main() {
       await tester.tap(find.text('Export .xlsx'));
       await tester.pumpAndSettle();
       verify(() => backupRepository.exportExpensesExcel()).called(1);
+    },
+  );
+
+  testWidgets(
+    'saves monthly budget cap async without disposing provider Ref or dialog controllers',
+    (tester) async {
+      when(() => budgetRepository.upsertCap(any())).thenAnswer((
+        invocation,
+      ) async {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        return invocation.positionalArguments.first as BudgetCap;
+      });
+      when(() => authRepository.signOut()).thenAnswer((_) async {});
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepository),
+            syncRepositoryProvider.overrideWithValue(syncRepository),
+            expenseRepositoryProvider.overrideWithValue(expenseRepository),
+            budgetRepositoryProvider.overrideWithValue(budgetRepository),
+            themePreferencesProvider.overrideWithValue(themePreferences),
+          ],
+          child: const ExpMoneyApp(splashDuration: Duration.zero),
+        ),
+      );
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ExpMoneyApp)),
+      );
+      container.read(selectedMonthKeyProvider.notifier).selectMonth('2026-12');
+      await tester.pumpAndSettle();
+
+      // Open Forgot Password dialog on SignInScreen and cancel cleanly.
+      final signInScrollable = find
+          .descendant(
+            of: find.byType(SignInScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final forgotFinder = find.text('Forgot password?');
+      await tester.scrollUntilVisible(
+        forgotFinder,
+        150,
+        scrollable: signInScrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(forgotFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Reset Password'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Enter local mode and navigate to Budgets tab.
+      final localModeFinder = find.text('Continue in Local Mode');
+      await tester.scrollUntilVisible(
+        localModeFinder,
+        -150,
+        scrollable: signInScrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(localModeFinder);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Budgets'));
+      await tester.pumpAndSettle();
+      expect(find.text('Monthly Budgets'), findsOneWidget);
+
+      // Edit Fixed cap asynchronously (exercises keepAlive BudgetCapActions + dialog state).
+      await tester.tap(find.text('Fixed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fixed Budget Cap'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '200000');
+      await tester.tap(find.text('Save'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      verify(() => budgetRepository.upsertCap(any())).called(1);
+      expect(find.text('Fixed Budget Cap'), findsNothing);
+      expect(find.text('Fixed budget cap updated.'), findsOneWidget);
+
+      await tester.tap(find.text('Overview'));
+      await tester.pumpAndSettle();
+      expect(find.text('EXP Money'), findsOneWidget);
     },
   );
 }

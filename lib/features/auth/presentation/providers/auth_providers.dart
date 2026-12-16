@@ -21,12 +21,12 @@ AuthRepository authRepository(Ref ref) {
   return AuthRepositoryImpl(ref.watch(firebaseAuthRemoteDataSourceProvider));
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 Stream<AuthUser?> authState(Ref ref) {
   return ref.watch(authRepositoryProvider).authStateChanges();
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 String? currentUserId(Ref ref) {
   return ref.watch(authStateProvider).value?.uid;
 }
@@ -42,7 +42,7 @@ class LocalOfflineBypass extends _$LocalOfflineBypass {
   void disable() => state = false;
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class AuthController extends _$AuthController {
   @override
   FutureOr<void> build() => null;

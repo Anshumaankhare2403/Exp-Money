@@ -31,7 +31,7 @@ Future<List<Expense>> monthlyExpenses(Ref ref, String monthKey) {
       .getExpensesByMonth(monthKey, userId: userId);
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class ExpenseActions extends _$ExpenseActions {
   @override
   FutureOr<void> build() => null;
@@ -59,6 +59,9 @@ class ExpenseActions extends _$ExpenseActions {
     );
 
     await ref.read(expenseRepositoryProvider).createExpense(expense);
+    if (!ref.mounted) {
+      return;
+    }
     ref.invalidate(monthlyExpensesProvider(monthKey));
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
@@ -87,6 +90,9 @@ class ExpenseActions extends _$ExpenseActions {
     );
 
     await ref.read(expenseRepositoryProvider).updateExpense(updated);
+    if (!ref.mounted) {
+      return;
+    }
     ref.invalidate(monthlyExpensesProvider(original.monthKey));
     if (newMonthKey != original.monthKey) {
       ref.invalidate(monthlyExpensesProvider(newMonthKey));
@@ -100,6 +106,9 @@ class ExpenseActions extends _$ExpenseActions {
       return;
     }
     await ref.read(expenseRepositoryProvider).deleteExpense(id);
+    if (!ref.mounted) {
+      return;
+    }
     ref.invalidate(monthlyExpensesProvider(expense.monthKey));
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
