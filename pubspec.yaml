@@ -1,7 +1,7 @@
 name: exp_money
 description: Offline-only, single-device Android expense tracker built with Flutter, SQLite, and Riverpod.
 publish_to: 'none'
-version: 0.0.3+3
+version: 0.0.4+4
 
 environment:
   sdk: ^3.10.0
@@ -26,6 +26,7 @@ dependencies:
   # Offline local backup/restore (.db via SAF & .csv export/import)
   file_picker: ^13.6.3
   csv: ^8.0.2
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:

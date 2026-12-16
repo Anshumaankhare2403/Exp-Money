@@ -41,8 +41,12 @@ abstract final class AppConfig {
   // Local Backup & Export Configuration
   static const String dbBackupExtension = 'db';
   static const String csvBackupExtension = 'csv';
+  static const String excelBackupExtension = 'xlsx';
   static const String dbBackupFilePrefix = 'exp_money_backup_';
   static const String csvExportFilePrefix = 'exp_money_expenses_';
+  static const String excelExportFilePrefix = 'exp_money_expenses_';
+  static const String excelMimeType =
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   static const int maxImportFileSizeBytes = 25 * 1024 * 1024; // 25 MiB guard
 
   /// Standard 16-byte SQLite file header prefix ("SQLite format 3\0").

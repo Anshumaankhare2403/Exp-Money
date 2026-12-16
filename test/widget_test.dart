@@ -1,6 +1,8 @@
 import 'package:exp_money/app.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/theme_preferences.dart';
+import 'package:exp_money/features/backup/domain/entities/backup_format.dart';
+import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/domain/repositories/backup_repository.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
@@ -145,6 +147,13 @@ void main() {
     when(() => backupRepository.importSqliteDatabase()).thenAnswer(
       (_) async => null,
     );
+    when(() => backupRepository.exportExpensesExcel()).thenAnswer(
+      (_) async => const BackupOperationResult(
+        format: BackupFormat.excel,
+        recordsProcessed: 1,
+        savedFileName: 'exp_money_expenses.xlsx',
+      ),
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -197,5 +206,19 @@ void main() {
     await tester.pumpAndSettle();
 
     verify(() => backupRepository.importSqliteDatabase()).called(1);
+
+    await tester.drag(
+      find.descendant(
+        of: find.byType(BackupRestoreScreen),
+        matching: find.byType(Scrollable),
+      ),
+      const Offset(0, -350),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export .xlsx'));
+    await tester.pumpAndSettle();
+
+    verify(() => backupRepository.exportExpensesExcel()).called(1);
+    expect(find.text('Excel export complete (1 records).'), findsOneWidget);
   });
 }
