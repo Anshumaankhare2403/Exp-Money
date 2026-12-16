@@ -107,12 +107,15 @@ class _AuthGate extends ConsumerWidget {
     return authState.when(
       data: (user) {
         if (user != null || localBypass) {
-          return const _AppShell();
+          return const _AppShell(key: ValueKey<String>('app_shell'));
         }
-        return const SignInScreen();
+        return const SignInScreen(key: ValueKey<String>('sign_in'));
       },
-      loading: () => const _BrandedSplashScreen(),
-      error: (_, _) => localBypass ? const _AppShell() : const SignInScreen(),
+      loading: () =>
+          const _BrandedSplashScreen(key: ValueKey<String>('auth_loading')),
+      error: (_, _) => localBypass
+          ? const _AppShell(key: ValueKey<String>('app_shell'))
+          : const SignInScreen(key: ValueKey<String>('sign_in')),
     );
   }
 }
@@ -170,7 +173,7 @@ class _BrandedSplashScreen extends StatelessWidget {
 }
 
 class _AppShell extends StatefulWidget {
-  const _AppShell();
+  const _AppShell({super.key});
 
   @override
   State<_AppShell> createState() => _AppShellState();

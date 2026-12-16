@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/errors/exceptions.dart';
@@ -18,6 +20,8 @@ abstract interface class SyncRemoteDataSource {
 class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
   SyncRemoteDataSourceImpl({FirebaseFirestore? firestoreOverride})
     : _firestoreOverride = firestoreOverride;
+
+  static const Duration _networkTimeout = Duration(seconds: 10);
 
   final FirebaseFirestore? _firestoreOverride;
 
@@ -76,7 +80,12 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
         }, SetOptions(merge: true));
       }
 
-      await batch.commit();
+      await batch.commit().timeout(_networkTimeout);
+    } on TimeoutException catch (e) {
+      throw CloudSyncException(
+        'Cloud Firestore timed out. Check internet or ensure Firestore is enabled in Firebase Console.',
+        e,
+      );
     } on FirebaseException catch (e) {
       throw CloudSyncException(
         e.message ?? 'Failed to push expenses to Cloud Firestore.',
@@ -107,7 +116,12 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
         }, SetOptions(merge: true));
       }
 
-      await batch.commit();
+      await batch.commit().timeout(_networkTimeout);
+    } on TimeoutException catch (e) {
+      throw CloudSyncException(
+        'Cloud Firestore timed out. Check internet or ensure Firestore is enabled in Firebase Console.',
+        e,
+      );
     } on FirebaseException catch (e) {
       throw CloudSyncException(
         e.message ?? 'Failed to push budget caps to Cloud Firestore.',
@@ -119,7 +133,9 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
   @override
   Future<List<ExpenseModel>> pullAllExpenses(String userId) async {
     try {
-      final snapshot = await _expensesCollection(userId).get();
+      final snapshot = await _expensesCollection(
+        userId,
+      ).get().timeout(_networkTimeout);
       return snapshot.docs
           .map((doc) {
             final data = doc.data();
@@ -140,6 +156,11 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
             );
           })
           .toList(growable: false);
+    } on TimeoutException catch (e) {
+      throw CloudSyncException(
+        'Cloud Firestore timed out while reading expenses.',
+        e,
+      );
     } on FirebaseException catch (e) {
       throw CloudSyncException(
         e.message ?? 'Failed to pull expenses from Cloud Firestore.',
@@ -151,7 +172,9 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
   @override
   Future<List<BudgetCapModel>> pullAllBudgets(String userId) async {
     try {
-      final snapshot = await _budgetsCollection(userId).get();
+      final snapshot = await _budgetsCollection(
+        userId,
+      ).get().timeout(_networkTimeout);
       return snapshot.docs
           .map((doc) {
             final data = doc.data();
@@ -170,6 +193,11 @@ class SyncRemoteDataSourceImpl implements SyncRemoteDataSource {
             );
           })
           .toList(growable: false);
+    } on TimeoutException catch (e) {
+      throw CloudSyncException(
+        'Cloud Firestore timed out while reading budgets.',
+        e,
+      );
     } on FirebaseException catch (e) {
       throw CloudSyncException(
         e.message ?? 'Failed to pull budgets from Cloud Firestore.',

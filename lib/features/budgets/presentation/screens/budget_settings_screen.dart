@@ -23,85 +23,16 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
     required int currentCapCents,
     required int currentThresholdBps,
   }) async {
-    final capController = TextEditingController(
-      text: currentCapCents > 0
-          ? CurrencyFormatter.formatInputMajor(currentCapCents)
-          : '',
-    );
-    var thresholdPercent = (currentThresholdBps / 100).round().clamp(10, 100);
-
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          title: Text('${category.label} Budget Cap'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              TextField(
-                controller: capController,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Monthly Cap (${AppConfig.defaultCurrencySymbol})',
-                  hintText: '0.00 to disable cap',
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Warning Alert Threshold: $thresholdPercent%',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Slider(
-                value: thresholdPercent.toDouble(),
-                min: 50,
-                max: 100,
-                divisions: 10,
-                label: '$thresholdPercent%',
-                onChanged: (value) {
-                  setDialogState(() => thresholdPercent = value.round());
-                },
-              ),
-            ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final raw = capController.text.trim();
-                final parsedCents = raw.isEmpty
-                    ? 0
-                    : CurrencyFormatter.parseMajorToMinorUnits(raw);
-                if (parsedCents == null) {
-                  return;
-                }
-                await ref
-                    .read(budgetCapActionsProvider.notifier)
-                    .saveCap(
-                      monthKey: monthKey,
-                      category: category,
-                      capCents: parsedCents,
-                      warningThresholdBps: thresholdPercent * 100,
-                    );
-                if (dialogContext.mounted) {
-                  Navigator.of(dialogContext).pop(true);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
+      builder: (_) => _EditBudgetCapDialog(
+        monthKey: monthKey,
+        category: category,
+        currentCapCents: currentCapCents,
+        currentThresholdBps: currentThresholdBps,
       ),
     );
 
-    capController.dispose();
     if (saved == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${category.label} budget cap updated.')),
@@ -333,6 +264,144 @@ class _BudgetCapTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EditBudgetCapDialog extends ConsumerStatefulWidget {
+  const _EditBudgetCapDialog({
+    required this.monthKey,
+    required this.category,
+    required this.currentCapCents,
+    required this.currentThresholdBps,
+  });
+
+  final String monthKey;
+  final ExpenseCategory category;
+  final int currentCapCents;
+  final int currentThresholdBps;
+
+  @override
+  ConsumerState<_EditBudgetCapDialog> createState() =>
+      _EditBudgetCapDialogState();
+}
+
+class _EditBudgetCapDialogState extends ConsumerState<_EditBudgetCapDialog> {
+  late final TextEditingController _capController;
+  late int _thresholdPercent;
+  var _isSaving = false;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _capController = TextEditingController(
+      text: widget.currentCapCents > 0
+          ? CurrencyFormatter.formatInputMajor(widget.currentCapCents)
+          : '',
+    );
+    _thresholdPercent = (widget.currentThresholdBps / 100).round().clamp(
+      50,
+      100,
+    );
+  }
+
+  @override
+  void dispose() {
+    _capController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) {
+      return;
+    }
+    final raw = _capController.text.trim();
+    final parsedCents = raw.isEmpty
+        ? 0
+        : CurrencyFormatter.parseMajorToMinorUnits(raw);
+    if (parsedCents == null || parsedCents < 0) {
+      setState(() => _errorText = 'Enter a valid non-negative amount.');
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+    try {
+      await ref
+          .read(budgetCapActionsProvider.notifier)
+          .saveCap(
+            monthKey: widget.monthKey,
+            category: widget.category,
+            capCents: parsedCents,
+            warningThresholdBps: _thresholdPercent * 100,
+          );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _errorText = 'Could not save budget cap: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text('${widget.category.label} Budget Cap'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          TextField(
+            controller: _capController,
+            enabled: !_isSaving,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Monthly Cap (${AppConfig.defaultCurrencySymbol})',
+              hintText: '0.00 to disable cap',
+              errorText: _errorText,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Warning Alert Threshold: $_thresholdPercent%',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Slider(
+            value: _thresholdPercent.toDouble(),
+            min: 50,
+            max: 100,
+            divisions: 10,
+            label: '$_thresholdPercent%',
+            onChanged: _isSaving
+                ? null
+                : (value) => setState(() => _thresholdPercent = value.round()),
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Save'),
+        ),
+      ],
     );
   }
 }

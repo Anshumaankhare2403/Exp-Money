@@ -34,7 +34,7 @@ Future<DateTime?> lastSyncTime(Ref ref, String userId) {
   return ref.watch(syncRepositoryProvider).getLastSyncTime(userId);
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class SyncController extends _$SyncController {
   @override
   FutureOr<SyncSummary?> build() => null;

@@ -231,7 +231,7 @@ final class SyncControllerProvider
         argument: null,
         retry: null,
         name: r'syncControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -244,7 +244,7 @@ final class SyncControllerProvider
   SyncController create() => SyncController();
 }
 
-String _$syncControllerHash() => r'2d7077450373b7fe4fe30594d2f1c48fc4667cef';
+String _$syncControllerHash() => r'e9c4e30fad1a9377165b5f03ee9c7ddc503b5468';
 
 abstract class _$SyncController extends $AsyncNotifier<SyncSummary?> {
   FutureOr<SyncSummary?> build();

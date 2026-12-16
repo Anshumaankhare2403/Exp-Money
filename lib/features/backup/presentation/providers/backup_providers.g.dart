@@ -114,7 +114,7 @@ final class BackupControllerProvider
         argument: null,
         retry: null,
         name: r'backupControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -127,7 +127,7 @@ final class BackupControllerProvider
   BackupController create() => BackupController();
 }
 
-String _$backupControllerHash() => r'91b04dd9ca482118aa11e112a66c6271994d9305';
+String _$backupControllerHash() => r'd659e509eeadf011fb6fc39219740ffe845fc294';
 
 abstract class _$BackupController
     extends $AsyncNotifier<BackupOperationResult?> {

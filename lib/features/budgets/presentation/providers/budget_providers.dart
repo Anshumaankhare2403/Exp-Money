@@ -67,7 +67,7 @@ Future<MonthlyBudgetSummary> monthlyBudgetSummary(
   );
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 class BudgetCapActions extends _$BudgetCapActions {
   @override
   FutureOr<void> build() => null;
@@ -90,6 +90,9 @@ class BudgetCapActions extends _$BudgetCapActions {
       userId: userId,
     );
     await ref.read(budgetRepositoryProvider).upsertCap(cap);
+    if (!ref.mounted) {
+      return;
+    }
     ref.invalidate(monthlyBudgetCapsProvider(monthKey));
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
@@ -104,6 +107,9 @@ class BudgetCapActions extends _$BudgetCapActions {
           targetMonthKey: targetMonthKey,
           userId: userId,
         );
+    if (!ref.mounted) {
+      return;
+    }
     ref.invalidate(monthlyBudgetCapsProvider(targetMonthKey));
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }

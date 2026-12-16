@@ -50,46 +50,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 
   Future<void> _showResetPasswordDialog() async {
-    final resetController = TextEditingController(text: _emailController.text);
     final sent = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-        ),
-        title: const Text('Reset Password'),
-        content: TextField(
-          controller: resetController,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            labelText: 'Account Email',
-            hintText: 'you@example.com',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final email = resetController.text.trim();
-              if (email.isEmpty || !email.contains('@')) {
-                return;
-              }
-              final ok = await ref
-                  .read(authControllerProvider.notifier)
-                  .sendPasswordReset(email);
-              if (dialogContext.mounted) {
-                Navigator.of(dialogContext).pop(ok);
-              }
-            },
-            child: const Text('Send Link'),
-          ),
-        ],
-      ),
+      builder: (_) => _ResetPasswordDialog(initialEmail: _emailController.text),
     );
-    resetController.dispose();
 
     if (sent == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -353,6 +317,86 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends ConsumerStatefulWidget {
+  const _ResetPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  ConsumerState<_ResetPasswordDialog> createState() =>
+      _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
+  late final TextEditingController _controller;
+  var _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final email = _controller.text.trim();
+    if (email.isEmpty || !email.contains('@') || _isSending) {
+      return;
+    }
+    setState(() => _isSending = true);
+    try {
+      final ok = await ref
+          .read(authControllerProvider.notifier)
+          .sendPasswordReset(email);
+      if (mounted) {
+        Navigator.of(context).pop(ok);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSending = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('Reset Password'),
+      content: TextField(
+        controller: _controller,
+        enabled: !_isSending,
+        keyboardType: TextInputType.emailAddress,
+        decoration: const InputDecoration(
+          labelText: 'Account Email',
+          hintText: 'you@example.com',
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _isSending ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _isSending ? null : _send,
+          child: _isSending
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Send Link'),
+        ),
+      ],
     );
   }
 }

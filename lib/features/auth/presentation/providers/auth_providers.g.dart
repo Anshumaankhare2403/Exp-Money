@@ -112,7 +112,7 @@ final class AuthStateProvider
         argument: null,
         retry: null,
         name: r'authStateProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -131,7 +131,7 @@ final class AuthStateProvider
   }
 }
 
-String _$authStateHash() => r'd24b8b997b98cd8aa79a826dbb910b27b448154c';
+String _$authStateHash() => r'97ca81ed728c8d7ba5b0f50eb8590093d8d3c5a9';
 
 @ProviderFor(currentUserId)
 final currentUserIdProvider = CurrentUserIdProvider._();
@@ -145,7 +145,7 @@ final class CurrentUserIdProvider
         argument: null,
         retry: null,
         name: r'currentUserIdProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -172,7 +172,7 @@ final class CurrentUserIdProvider
   }
 }
 
-String _$currentUserIdHash() => r'5bb14aa4f06fd48f680dc510524a3284f820e5a3';
+String _$currentUserIdHash() => r'b7cf3929ab6040458a1c9c8bc247c46f8bc8edeb';
 
 /// Allows continuing in local SQLite mode before `google-services.json` is added.
 
@@ -244,7 +244,7 @@ final class AuthControllerProvider
         argument: null,
         retry: null,
         name: r'authControllerProvider',
-        isAutoDispose: true,
+        isAutoDispose: false,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
@@ -257,7 +257,7 @@ final class AuthControllerProvider
   AuthController create() => AuthController();
 }
 
-String _$authControllerHash() => r'b96ff405dd9c9ba760b3d1ee99df47c9f7a36de0';
+String _$authControllerHash() => r'aa571f1598fffd37af7d7444153c86abcc2b09da';
 
 abstract class _$AuthController extends $AsyncNotifier<void> {
   FutureOr<void> build();
