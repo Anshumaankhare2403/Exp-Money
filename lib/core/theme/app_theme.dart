@@ -13,9 +13,9 @@ abstract final class AppPalette {
   static const Color cardLight = Color(0xFFFFFFFF);
   static const Color borderLight = Color(0xFFD6E3E6);
 
-  static const Color canvasDark = Color(0xFF0F1D22);
-  static const Color cardDark = Color(0xFF172A31);
-  static const Color borderDark = Color(0xFF28434D);
+  static const Color canvasDark = Colors.black;
+  static const Color cardDark = Color(0xFF101315);
+  static const Color borderDark = Color(0xFF232B2F);
 
   static const Color warningAccent = Color(0xFFB8791E);
   static const Color warningSurfaceLight = Color(0xFFFAF0DA);
@@ -228,8 +228,8 @@ abstract final class AppTheme {
       onSecondaryContainer: AppPalette.brandCream,
       surface: AppPalette.canvasDark,
       surfaceContainerLowest: AppPalette.cardDark,
-      surfaceContainerLow: const Color(0xFF13242B),
-      surfaceContainer: const Color(0xFF1C333B),
+      surfaceContainerLow: const Color(0xFF161A1D),
+      surfaceContainer: const Color(0xFF1A2024),
       outlineVariant: AppPalette.borderDark,
       error: const Color(0xFFE87A7A),
       errorContainer: AppPalette.dangerSurfaceDark,
@@ -241,7 +241,7 @@ abstract final class AppTheme {
       scaffoldColor: AppPalette.canvasDark,
       cardColor: AppPalette.cardDark,
       borderColor: AppPalette.borderDark,
-      navBgColor: AppPalette.cardDark,
+      navBgColor: AppPalette.canvasDark,
       navIndicatorColor: AppPalette.brandBlue.withValues(alpha: 0.25),
     );
   }

@@ -13,7 +13,7 @@ presentation/ ──► domain/ ◄── data/
   - Contains immutable entities, repository interfaces (`abstract interface class`), use cases, and pure calculation services (`BudgetCalculationService`).
   - Forbidden imports: `package:flutter/*`, `package:sqflite/*`, `data/*`, `presentation/*`.
 - **`data/` (Persistence & Platform IO):**
-  - Contains SQLite row models (`*Model`), local data sources (`*LocalDataSource`), repository implementations (`*RepositoryImpl`), and SAF backup/CSV adapters.
+  - Contains SQLite row models (`*Model`), local data sources (`*LocalDataSource`), repository implementations (`*RepositoryImpl`), and SAF `.db`/`.csv`/`.xlsx` backup & export adapters.
   - Translates `DatabaseException` / `FileSystemException` into typed `AppException` subclasses (`LocalDatabaseException`, `BackupStorageException`).
 - **`presentation/` (UI & Riverpod):**
   - Contains `@riverpod` controllers/providers, screens, and stateless/consumer widgets.

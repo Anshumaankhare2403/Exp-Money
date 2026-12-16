@@ -127,6 +127,9 @@ void main() {
     expect(container.read(appThemeModeProvider), ThemeMode.dark);
     expect(await themePreferences.loadThemeMode(), ThemeMode.dark);
     expect(find.text('Light'), findsOneWidget);
+    final darkTheme = Theme.of(tester.element(find.byType(DashboardScreen)));
+    expect(darkTheme.scaffoldBackgroundColor, Colors.black);
+    expect(darkTheme.colorScheme.surface, Colors.black);
 
     await tester.scrollUntilVisible(
       find.text('Rent'),
