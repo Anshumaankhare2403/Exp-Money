@@ -1,5 +1,7 @@
 import 'package:exp_money/app.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/features/backup/domain/repositories/backup_repository.dart';
+import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/repositories/budget_repository.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
@@ -17,13 +19,17 @@ class _MockExpenseRepository extends Mock implements ExpenseRepository {}
 
 class _MockBudgetRepository extends Mock implements BudgetRepository {}
 
+class _MockBackupRepository extends Mock implements BackupRepository {}
+
 void main() {
   late _MockExpenseRepository expenseRepository;
   late _MockBudgetRepository budgetRepository;
+  late _MockBackupRepository backupRepository;
 
   setUp(() {
     expenseRepository = _MockExpenseRepository();
     budgetRepository = _MockBudgetRepository();
+    backupRepository = _MockBackupRepository();
 
     when(
       () => expenseRepository.getExpensesByMonth('2026-12'),
@@ -58,7 +64,7 @@ void main() {
     );
   });
 
-  testWidgets('renders ExpMoney dashboard, alert banner, and navigation tabs', (
+  testWidgets('renders branded splash then ExpMoney dashboard and tabs', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -67,21 +73,30 @@ void main() {
           expenseRepositoryProvider.overrideWithValue(expenseRepository),
           budgetRepositoryProvider.overrideWithValue(budgetRepository),
         ],
-        child: const ExpMoneyApp(),
+        child: const ExpMoneyApp(
+          splashDuration: Duration(milliseconds: 200),
+        ),
       ),
     );
 
-    // Select deterministic test month so fixture expectations remain stable over time.
+    // Branded launch splash is displayed initially
+    expect(find.text('100% Offline • Local SQLite'), findsOneWidget);
+
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ExpMoneyApp)),
     );
     container.read(selectedMonthKeyProvider.notifier).selectMonth('2026-12');
 
+    // Advance past splash timer + AnimatedSwitcher transition
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
 
+    expect(find.text('EXP Money'), findsOneWidget);
     expect(find.text('December 2026'), findsOneWidget);
     expect(find.text('Monthly Expenditure'), findsOneWidget);
-    expect(find.text('Near cap'), findsOneWidget);
+    expect(find.text('Approaching budget cap'), findsOneWidget);
+    expect(find.text('Near cap (90%)'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
     expect(find.text('Budgets'), findsOneWidget);
     expect(find.text('Backup'), findsOneWidget);
 
@@ -94,5 +109,44 @@ void main() {
       ),
     );
     expect(find.text('Rent'), findsOneWidget);
+  });
+
+  testWidgets('prompts for confirmation before restoring SQLite .db backup', (
+    tester,
+  ) async {
+    when(() => backupRepository.importSqliteDatabase()).thenAnswer(
+      (_) async => null,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          expenseRepositoryProvider.overrideWithValue(expenseRepository),
+          budgetRepositoryProvider.overrideWithValue(budgetRepository),
+          backupRepositoryProvider.overrideWithValue(backupRepository),
+        ],
+        child: const ExpMoneyApp(splashDuration: Duration.zero),
+      ),
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ExpMoneyApp)),
+    );
+    container.read(selectedMonthKeyProvider.notifier).selectMonth('2026-12');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Backup'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Restore .db'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Restore Database Backup?'), findsOneWidget);
+    verifyNever(() => backupRepository.importSqliteDatabase());
+
+    await tester.tap(find.text('Choose .db File'));
+    await tester.pumpAndSettle();
+
+    verify(() => backupRepository.importSqliteDatabase()).called(1);
   });
 }

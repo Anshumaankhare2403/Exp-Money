@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
@@ -6,21 +8,121 @@ import 'package:exp_money/features/expenses/presentation/screens/dashboard_scree
 import 'package:flutter/material.dart';
 
 class ExpMoneyApp extends StatelessWidget {
-  const ExpMoneyApp({super.key});
+  const ExpMoneyApp({
+    this.splashDuration = const Duration(milliseconds: 650),
+    super.key,
+  });
+
+  final Duration splashDuration;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConfig.appName,
+      debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      home: const _AppShell(),
+      home: _BrandedLaunchGate(splashDuration: splashDuration),
+    );
+  }
+}
+
+class _BrandedLaunchGate extends StatefulWidget {
+  const _BrandedLaunchGate({required this.splashDuration});
+
+  final Duration splashDuration;
+
+  @override
+  State<_BrandedLaunchGate> createState() => _BrandedLaunchGateState();
+}
+
+class _BrandedLaunchGateState extends State<_BrandedLaunchGate> {
+  late bool _showSplash;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _showSplash = widget.splashDuration > Duration.zero;
+    if (_showSplash) {
+      _timer = Timer(widget.splashDuration, () {
+        if (mounted) {
+          setState(() => _showSplash = false);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: _showSplash
+          ? const _BrandedSplashScreen(key: ValueKey<String>('splash'))
+          : const _AppShell(key: ValueKey<String>('shell')),
+    );
+  }
+}
+
+class _BrandedSplashScreen extends StatelessWidget {
+  const _BrandedSplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppPalette.brandBlue,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              SizedBox(
+                width: 220,
+                height: 220,
+                child: Image.asset(
+                  'assets/images/exp_money_wordmark.png',
+                  fit: BoxFit.contain,
+                  semanticLabel: 'EXP Money',
+                ),
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppPalette.brandCream,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  '100% Offline • Local SQLite',
+                  style: TextStyle(
+                    color: AppPalette.brandInk,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _AppShell extends StatefulWidget {
-  const _AppShell();
+  const _AppShell({super.key});
 
   @override
   State<_AppShell> createState() => _AppShellState();
@@ -42,27 +144,34 @@ class _AppShellState extends State<_AppShell> {
         index: _selectedIndex,
         children: _pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const <NavigationDestination>[
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: context.brandColors.cardBorder),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.pie_chart_outline),
-            selectedIcon: Icon(Icons.pie_chart),
-            label: 'Budgets',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.save_alt_outlined),
-            selectedIcon: Icon(Icons.save_alt),
-            label: 'Backup',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _selectedIndex = index),
+          destinations: const <NavigationDestination>[
+            NavigationDestination(
+              icon: Icon(Icons.space_dashboard_outlined),
+              selectedIcon: Icon(Icons.space_dashboard_rounded),
+              label: 'Overview',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.donut_large_outlined),
+              selectedIcon: Icon(Icons.donut_large_rounded),
+              label: 'Budgets',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.cloud_off_outlined),
+              selectedIcon: Icon(Icons.cloud_off_rounded),
+              label: 'Backup',
+            ),
+          ],
+        ),
       ),
     );
   }
