@@ -1,0 +1,77 @@
+/// Central immutable configuration for the offline-only ExpMoney application.
+abstract final class AppConfig {
+  // Application Identity
+  static const String appName = 'ExpMoney';
+
+  // Local SQLite Configuration
+  static const String databaseDirectoryName = 'database';
+  static const String databaseFileName = 'exp_money.db';
+  static const int databaseVersion = 1;
+
+  // Core Seeded Category IDs (immutable primary domain keys)
+  static const String categoryFixedId = 'fixed';
+  static const String categoryFunId = 'fun';
+  static const String categoryUnexpectedId = 'unexpected';
+
+  // Budget Threshold Rules (Basis Points: 10000 = 100.00%)
+  static const int basisPointsTotal = 10000;
+  static const int defaultWarningThresholdBps = 8000; // 80% warning alert
+  static const int minWarningThresholdBps = 100; // 1% minimum configurable
+  static const int maxWarningThresholdBps = 10000; // 100% maximum
+
+  // Currency & Minor Unit Configuration
+  static const String defaultLocale = 'en_IN';
+  static const String defaultCurrencyCode = 'INR';
+  static const String defaultCurrencySymbol = '₹';
+  static const int currencyDecimalDigits = 2;
+  static const int minorUnitsPerMajor = 100;
+
+  // Canonical Date & Month Formats (Timezone-immune string formats)
+  static const String monthKeyPattern = 'yyyy-MM';
+  static const String expenseDatePattern = 'yyyy-MM-dd';
+
+  // Validation Limits
+  static const int maxExpenseTitleLength = 80;
+  static const int maxExpenseNoteLength = 250;
+  static const int maxAmountCents = 99999999999; // 999,999,999.99
+
+  // Local Backup & Export Configuration
+  static const String dbBackupExtension = 'db';
+  static const String csvBackupExtension = 'csv';
+  static const String dbBackupFilePrefix = 'exp_money_backup_';
+  static const String csvExportFilePrefix = 'exp_money_expenses_';
+  static const int maxImportFileSizeBytes = 25 * 1024 * 1024; // 25 MiB guard
+
+  /// Standard 16-byte SQLite file header prefix ("SQLite format 3\0").
+  static const List<int> sqliteMagicHeaderBytes = <int>[
+    0x53,
+    0x51,
+    0x4C,
+    0x69,
+    0x74,
+    0x65,
+    0x20,
+    0x66,
+    0x6F,
+    0x72,
+    0x6D,
+    0x61,
+    0x74,
+    0x20,
+    0x33,
+    0x00,
+  ];
+
+  /// Ordered header row for offline CSV round-trip exports and imports.
+  static const List<String> csvHeaders = <String>[
+    'id',
+    'month_key',
+    'expense_date',
+    'category_id',
+    'title',
+    'amount_major',
+    'amount_cents',
+    'note',
+    'created_at_ms',
+  ];
+}
