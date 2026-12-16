@@ -154,8 +154,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      // Sign-In screen displays Email/Password, Google Sign-In, and Local Mode fallback
+      // Sign-In screen displays icon hero, Email/Password, Google Sign-In, and Local Mode fallback
+      expect(find.text('Local Mode'), findsOneWidget);
       expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.textContaining('sync your expenses'), findsNothing);
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Continue in Local Mode'), findsOneWidget);
 
