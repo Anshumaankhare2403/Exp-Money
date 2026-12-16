@@ -6,7 +6,10 @@ abstract final class AppConfig {
   // Local SQLite Configuration
   static const String databaseDirectoryName = 'database';
   static const String databaseFileName = 'exp_money.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
+
+  // App Settings Keys
+  static const String settingThemeModeKey = 'theme_mode';
 
   // Core Seeded Category IDs (immutable primary domain keys)
   static const String categoryFixedId = 'fixed';

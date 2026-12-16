@@ -305,9 +305,15 @@ abstract final class AppTheme {
         shape: const StadiumBorder(),
       ),
       chipTheme: ChipThemeData(
+        backgroundColor: cardColor,
         shape: const StadiumBorder(),
         side: BorderSide(color: borderColor),
         selectedColor: AppPalette.brandBlue.withValues(alpha: 0.28),
+        checkmarkColor: colorScheme.onSurface,
+        labelStyle: TextStyle(
+          color: colorScheme.onSurface,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

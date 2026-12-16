@@ -2,7 +2,7 @@
 
 ## 1. Engine & Connection Configuration
 - **File Path:** `<getApplicationDocumentsDirectory()>/database/exp_money.db`
-- **Current Version:** `AppConfig.databaseVersion` (`1`)
+- **Current Version:** `AppConfig.databaseVersion` (`2`)
 - **Mandatory Connection Pragmas (`onConfigure`):**
   - `PRAGMA foreign_keys = ON;` (MUST run on every connection open; SQLite disables FK enforcement by default).
   - `PRAGMA journal_mode = WAL;` (enabled for non-in-memory databases).
@@ -50,6 +50,13 @@
 | `expense_date` | `TEXT` | `NOT NULL CHECK (GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')` | Local calendar date `'YYYY-MM-DD'` |
 | `note` | `TEXT` | Nullable | Optional user memo |
 | `created_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+| `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
+
+### `app_settings` (Added in v2)
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `setting_key` | `TEXT` | `PRIMARY KEY` | e.g., `'theme_mode'` |
+| `setting_value` | `TEXT` | `NOT NULL` | `'system'`, `'light'`, `'dark'` |
 | `updated_at_ms` | `INTEGER` | `NOT NULL` | Epoch ms |
 
 ### Indexes

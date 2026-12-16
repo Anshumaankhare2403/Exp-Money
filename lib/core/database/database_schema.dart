@@ -7,6 +7,7 @@ abstract final class DatabaseSchema {
   static const String tableMonths = 'months';
   static const String tableBudgets = 'budgets';
   static const String tableExpenses = 'expenses';
+  static const String tableAppSettings = 'app_settings';
 
   // Common Columns
   static const String colId = 'id';
@@ -33,6 +34,10 @@ abstract final class DatabaseSchema {
   static const String colAmountCents = 'amount_cents';
   static const String colExpenseDate = 'expense_date';
   static const String colNote = 'note';
+
+  // App Settings Columns
+  static const String colSettingKey = 'setting_key';
+  static const String colSettingValue = 'setting_value';
 
   // Connection Pragmas
   static const String pragmaEnableForeignKeys = 'PRAGMA foreign_keys = ON;';
@@ -135,6 +140,15 @@ abstract final class DatabaseSchema {
       '''
     CREATE INDEX idx_budgets_month
       ON $tableBudgets ($colMonthKey)
+  ''';
+
+  static const String createAppSettingsTable =
+      '''
+    CREATE TABLE IF NOT EXISTS $tableAppSettings (
+      $colSettingKey TEXT PRIMARY KEY,
+      $colSettingValue TEXT NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL
+    )
   ''';
 
   static const List<String> allV1DdlStatements = <String>[

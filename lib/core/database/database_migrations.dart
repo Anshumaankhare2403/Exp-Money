@@ -5,6 +5,12 @@ import 'package:sqflite/sqflite.dart';
 /// Sequential, idempotent SQLite schema lifecycle & migration runner.
 abstract final class DatabaseMigrations {
   /// Executed inside [OpenDatabaseOptions.onCreate] for fresh installations.
+  static Future<void> createLatest(DatabaseExecutor db, int nowMs) async {
+    await createV1(db, nowMs);
+    await _migrateToV2(db);
+  }
+
+  /// Initial schema v1 creation (kept immutable for sequential migrations).
   static Future<void> createV1(DatabaseExecutor db, int nowMs) async {
     for (final statement in DatabaseSchema.allV1DdlStatements) {
       await db.execute(statement);
@@ -30,12 +36,18 @@ abstract final class DatabaseMigrations {
       switch (targetVersion) {
         case 1:
           await createV1(txn, nowMs);
+        case 2:
+          await _migrateToV2(txn);
         default:
           throw StateError(
             'Unsupported database migration target version: $targetVersion',
           );
       }
     }
+  }
+
+  static Future<void> _migrateToV2(DatabaseExecutor db) async {
+    await db.execute(DatabaseSchema.createAppSettingsTable);
   }
 
   static Future<void> _seedCoreCategories(
