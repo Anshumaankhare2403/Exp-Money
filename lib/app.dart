@@ -71,7 +71,7 @@ class _BrandedLaunchGateState extends State<_BrandedLaunchGate> {
     final overlayStyle = isDark
         ? SystemUiOverlayStyle.light.copyWith(
             statusBarColor: Colors.transparent,
-            systemNavigationBarColor: AppPalette.cardDark,
+            systemNavigationBarColor: AppPalette.canvasDark,
             systemNavigationBarIconBrightness: Brightness.light,
           )
         : SystemUiOverlayStyle.dark.copyWith(
@@ -100,9 +100,10 @@ class _BrandedSplashScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = context.brandColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: brand.heroBackground,
+      backgroundColor: isDark ? AppPalette.canvasDark : brand.heroBackground,
       body: SafeArea(
         child: Center(
           child: Column(
