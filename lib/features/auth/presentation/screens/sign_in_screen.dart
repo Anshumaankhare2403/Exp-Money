@@ -76,12 +76,41 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: <Widget>[
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: <Widget>[
-                const BrandLogoBadge(size: 46, borderRadius: 15),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerLowest,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: brand.cardBorder),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Icon(
+                        isConfigured
+                            ? Icons.cloud_done_outlined
+                            : Icons.offline_pin_outlined,
+                        size: 15,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isConfigured ? 'Cloud Sync' : 'Local Mode',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 IconButton.outlined(
                   tooltip: isDark
                       ? 'Switch to light mode'
@@ -96,33 +125,30 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: brand.heroBackground,
-                borderRadius: BorderRadius.circular(26),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    _isSignUp ? 'Create Account' : 'Welcome Back',
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: brand.heroForeground,
-                      fontWeight: FontWeight.w800,
+            Column(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: brand.fixedContainer.withValues(
+                      alpha: isDark ? 0.45 : 0.7,
                     ),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: brand.cardBorder),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Sign in with Email or Google to sync your expenses and monthly budgets across devices.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: brand.heroForeground.withValues(alpha: 0.86),
-                    ),
+                  child: const BrandLogoBadge(size: 76, borderRadius: 22),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _isSignUp ? 'Create Account' : 'Welcome Back',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             if (!isConfigured) ...<Widget>[
               Container(
                 padding: const EdgeInsets.all(14),
@@ -185,10 +211,12 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               segments: const <ButtonSegment<bool>>[
                 ButtonSegment<bool>(
                   value: false,
+                  icon: Icon(Icons.login_rounded, size: 18),
                   label: Text('Sign In'),
                 ),
                 ButtonSegment<bool>(
                   value: true,
+                  icon: Icon(Icons.person_add_alt_1_rounded, size: 18),
                   label: Text('Create Account'),
                 ),
               ],
@@ -275,15 +303,21 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ),
                   ] else
                     const SizedBox(height: 16),
-                  FilledButton(
+                  FilledButton.icon(
                     onPressed: isBusy ? null : _submitEmail,
-                    child: isBusy
+                    icon: isBusy
                         ? const SizedBox(
-                            width: 20,
-                            height: 20,
+                            width: 18,
+                            height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Text(_isSignUp ? 'Create Account' : 'Sign In'),
+                        : Icon(
+                            _isSignUp
+                                ? Icons.how_to_reg_rounded
+                                : Icons.login_rounded,
+                            size: 19,
+                          ),
+                    label: Text(_isSignUp ? 'Create Account' : 'Sign In'),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -308,7 +342,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         : () => ref
                               .read(authControllerProvider.notifier)
                               .signInWithGoogle(),
-                    icon: const Icon(Icons.account_circle_outlined),
+                    icon: const _GoogleGIcon(),
                     label: const Text('Continue with Google'),
                   ),
                 ],
@@ -399,4 +433,58 @@ class _ResetPasswordDialogState extends ConsumerState<_ResetPasswordDialog> {
       ],
     );
   }
+}
+
+class _GoogleGIcon extends StatelessWidget {
+  const _GoogleGIcon();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: CustomPaint(painter: _GoogleGPainter()),
+    );
+  }
+}
+
+class _GoogleGPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width * 0.42;
+    final stroke = size.width * 0.17;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    const segments = <(Color, double, double)>[
+      (Color(0xFFEA4335), -2.35, 1.55), // Red top
+      (Color(0xFFFBBC05), 2.35, 1.58), // Yellow left
+      (Color(0xFF34A853), 0.78, 1.57), // Green bottom
+      (Color(0xFF4285F4), 0.0, 0.80), // Blue right
+    ];
+
+    for (final (color, startAngle, sweepAngle) in segments) {
+      paint.color = color;
+      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
+    }
+
+    // Blue crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.square;
+    canvas.drawLine(
+      Offset(center.dx, center.dy),
+      Offset(center.dx + radius, center.dy),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
