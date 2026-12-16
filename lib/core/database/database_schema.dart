@@ -1,0 +1,156 @@
+import 'package:exp_money/core/config/app_config.dart';
+
+/// Canonical SQLite table names, column identifiers, and DDL statements.
+abstract final class DatabaseSchema {
+  // Table Names
+  static const String tableCategories = 'categories';
+  static const String tableMonths = 'months';
+  static const String tableBudgets = 'budgets';
+  static const String tableExpenses = 'expenses';
+
+  // Common Columns
+  static const String colId = 'id';
+  static const String colMonthKey = 'month_key';
+  static const String colCategoryId = 'category_id';
+  static const String colCreatedAtMs = 'created_at_ms';
+  static const String colUpdatedAtMs = 'updated_at_ms';
+
+  // Categories Columns
+  static const String colCategoryName = 'name';
+  static const String colSortOrder = 'sort_order';
+  static const String colIsSystem = 'is_system';
+  static const String colIsActive = 'is_active';
+
+  // Months Columns
+  static const String colMonthNotes = 'notes';
+
+  // Budgets Columns
+  static const String colCapCents = 'cap_cents';
+  static const String colWarningThresholdBps = 'warning_threshold_bps';
+
+  // Expenses Columns
+  static const String colTitle = 'title';
+  static const String colAmountCents = 'amount_cents';
+  static const String colExpenseDate = 'expense_date';
+  static const String colNote = 'note';
+
+  // Connection Pragmas
+  static const String pragmaEnableForeignKeys = 'PRAGMA foreign_keys = ON;';
+  static const String pragmaWalMode = 'PRAGMA journal_mode = WAL;';
+  static const String pragmaWalCheckpointTruncate =
+      'PRAGMA wal_checkpoint(TRUNCATE);';
+  static const String pragmaIntegrityCheck = 'PRAGMA integrity_check;';
+
+  static const String createCategoriesTable =
+      '''
+    CREATE TABLE $tableCategories (
+      $colId TEXT PRIMARY KEY,
+      $colCategoryName TEXT NOT NULL UNIQUE,
+      $colSortOrder INTEGER NOT NULL DEFAULT 0,
+      $colIsSystem INTEGER NOT NULL DEFAULT 1 CHECK ($colIsSystem IN (0, 1)),
+      $colIsActive INTEGER NOT NULL DEFAULT 1 CHECK ($colIsActive IN (0, 1)),
+      $colCreatedAtMs INTEGER NOT NULL
+    )
+  ''';
+
+  static const String createMonthsTable =
+      '''
+    CREATE TABLE $tableMonths (
+      $colMonthKey TEXT PRIMARY KEY
+        CHECK (
+          $colMonthKey GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+          AND CAST(substr($colMonthKey, 6, 2) AS INTEGER) BETWEEN 1 AND 12
+        ),
+      $colMonthNotes TEXT,
+      $colCreatedAtMs INTEGER NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL
+    )
+  ''';
+
+  static const String createBudgetsTable =
+      '''
+    CREATE TABLE $tableBudgets (
+      $colId INTEGER PRIMARY KEY AUTOINCREMENT,
+      $colMonthKey TEXT NOT NULL,
+      $colCategoryId TEXT NOT NULL,
+      $colCapCents INTEGER NOT NULL CHECK ($colCapCents >= 0),
+      $colWarningThresholdBps INTEGER NOT NULL
+        DEFAULT ${AppConfig.defaultWarningThresholdBps}
+        CHECK (
+          $colWarningThresholdBps BETWEEN
+            ${AppConfig.minWarningThresholdBps}
+            AND ${AppConfig.maxWarningThresholdBps}
+        ),
+      $colCreatedAtMs INTEGER NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL,
+      UNIQUE ($colMonthKey, $colCategoryId),
+      FOREIGN KEY ($colMonthKey)
+        REFERENCES $tableMonths ($colMonthKey)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+      FOREIGN KEY ($colCategoryId)
+        REFERENCES $tableCategories ($colId)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+    )
+  ''';
+
+  static const String createExpensesTable =
+      '''
+    CREATE TABLE $tableExpenses (
+      $colId INTEGER PRIMARY KEY AUTOINCREMENT,
+      $colMonthKey TEXT NOT NULL,
+      $colCategoryId TEXT NOT NULL,
+      $colTitle TEXT NOT NULL CHECK (length(trim($colTitle)) > 0),
+      $colAmountCents INTEGER NOT NULL CHECK ($colAmountCents > 0),
+      $colExpenseDate TEXT NOT NULL
+        CHECK ($colExpenseDate GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      $colNote TEXT,
+      $colCreatedAtMs INTEGER NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL,
+      FOREIGN KEY ($colMonthKey)
+        REFERENCES $tableMonths ($colMonthKey)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+      FOREIGN KEY ($colCategoryId)
+        REFERENCES $tableCategories ($colId)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+    )
+  ''';
+
+  static const String createIndexExpensesMonthDate =
+      '''
+    CREATE INDEX idx_expenses_month_date
+      ON $tableExpenses ($colMonthKey, $colExpenseDate DESC, $colCreatedAtMs DESC)
+  ''';
+
+  static const String createIndexExpensesMonthCategory =
+      '''
+    CREATE INDEX idx_expenses_month_category
+      ON $tableExpenses ($colMonthKey, $colCategoryId)
+  ''';
+
+  static const String createIndexBudgetsMonth =
+      '''
+    CREATE INDEX idx_budgets_month
+      ON $tableBudgets ($colMonthKey)
+  ''';
+
+  static const List<String> allV1DdlStatements = <String>[
+    createCategoriesTable,
+    createMonthsTable,
+    createBudgetsTable,
+    createExpensesTable,
+    createIndexExpensesMonthDate,
+    createIndexExpensesMonthCategory,
+    createIndexBudgetsMonth,
+  ];
+
+  static const List<String> requiredTables = <String>[
+    tableCategories,
+    tableMonths,
+    tableBudgets,
+    tableExpenses,
+  ];
+}
