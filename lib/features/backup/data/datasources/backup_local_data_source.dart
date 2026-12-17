@@ -18,6 +18,8 @@ import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/services/budget_calculation_service.dart';
 import 'package:exp_money/features/expenses/data/models/expense_model.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
+import 'package:exp_money/features/income/data/models/income_model.dart';
+import 'package:exp_money/features/income/domain/entities/income_category.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
@@ -140,14 +142,17 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
     return csv.encode(rows);
   }
 
-  /// Builds a multi-sheet `.xlsx` workbook (`Expenses` + `Monthly Summary`).
+  /// Builds a multi-sheet `.xlsx` workbook (`Expenses`, `Monthly Summary`, `Income`, `Cashflow & Savings`).
   static Uint8List encodeExpensesToExcelBytes({
     required List<ExpenseModel> expenses,
     required List<BudgetCapModel> caps,
+    List<IncomeModel> incomes = const <IncomeModel>[],
   }) {
     final workbook = Excel.createExcel();
     const expensesSheetName = 'Expenses';
     const summarySheetName = 'Monthly Summary';
+    const incomeSheetName = 'Income';
+    const cashflowSheetName = 'Cashflow & Savings';
 
     final defaultSheet = workbook.getDefaultSheet();
     if (defaultSheet != null && defaultSheet != expensesSheetName) {
@@ -248,7 +253,12 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
     }
 
     final capsByMonth = <String, Map<ExpenseCategory, BudgetCap>>{};
+    final overallCapByMonth = <String, int>{};
     for (final cap in caps) {
+      if (cap.categoryId == AppConfig.budgetOverallCategoryId) {
+        overallCapByMonth[cap.monthKey] = cap.capCents;
+        continue;
+      }
       final category = ExpenseCategory.tryFromId(cap.categoryId);
       if (category == null) continue;
       final map = capsByMonth.putIfAbsent(
@@ -258,9 +268,16 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
       map[category] = cap.toEntity();
     }
 
+    final incomeByMonth = <String, int>{};
+    for (final income in incomes) {
+      incomeByMonth[income.monthKey] =
+          (incomeByMonth[income.monthKey] ?? 0) + income.amountCents;
+    }
+
     final monthKeys = <String>{
       ...spentByMonth.keys,
       ...capsByMonth.keys,
+      ...overallCapByMonth.keys,
     }.toList()..sort();
 
     const calculator = BudgetCalculationService();
@@ -272,6 +289,7 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
             spentByMonth[monthKey] ?? const <ExpenseCategory, int>{},
         capsByCategory:
             capsByMonth[monthKey] ?? const <ExpenseCategory, BudgetCap>{},
+        overallCapCents: overallCapByMonth[monthKey] ?? 0,
       );
 
       for (final category in ExpenseCategory.values) {
@@ -347,6 +365,109 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
             totalAmountStyle;
       }
       summaryRowIndex++;
+    }
+
+    // Sheet 3: Income records
+    final incomeSheet = workbook[incomeSheetName];
+    const incomeHeaders = <String>[
+      'ID',
+      'Month',
+      'Date',
+      'Category',
+      'Source',
+      'Title',
+      'Amount',
+      'Amount (Cents)',
+      'Note',
+    ];
+    incomeSheet.appendRow(
+      incomeHeaders.map(TextCellValue.new).toList(growable: false),
+    );
+    for (var col = 0; col < incomeHeaders.length; col++) {
+      incomeSheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0))
+              .cellStyle =
+          headerStyle;
+    }
+    for (var i = 0; i < incomes.length; i++) {
+      final item = incomes[i];
+      final rowIndex = i + 1;
+      incomeSheet.appendRow(<CellValue?>[
+        if (item.id != null) IntCellValue(item.id!) else TextCellValue(''),
+        TextCellValue(item.monthKey),
+        TextCellValue(item.incomeDate),
+        TextCellValue(IncomeCategory.fromId(item.categoryId).label),
+        TextCellValue(item.sourceName),
+        TextCellValue(item.title),
+        DoubleCellValue(item.amountCents / AppConfig.minorUnitsPerMajor),
+        IntCellValue(item.amountCents),
+        TextCellValue(item.note ?? ''),
+      ]);
+      incomeSheet
+              .cell(
+                CellIndex.indexByColumnRow(
+                  columnIndex: 6,
+                  rowIndex: rowIndex,
+                ),
+              )
+              .cellStyle =
+          amountStyle;
+    }
+
+    // Sheet 4: Monthly Cashflow & Savings
+    final cashflowSheet = workbook[cashflowSheetName];
+    const cashflowHeaders = <String>[
+      'Month',
+      'Total Income',
+      'Total Expenses',
+      'Net Savings',
+      'Planned Budget',
+    ];
+    cashflowSheet.appendRow(
+      cashflowHeaders.map(TextCellValue.new).toList(growable: false),
+    );
+    for (var col = 0; col < cashflowHeaders.length; col++) {
+      cashflowSheet
+              .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 0))
+              .cellStyle =
+          headerStyle;
+    }
+    final cashflowMonths = <String>{
+      ...monthKeys,
+      ...incomeByMonth.keys,
+    }.toList()..sort();
+    var cashflowRow = 1;
+    for (final monthKey in cashflowMonths) {
+      final incCents = incomeByMonth[monthKey] ?? 0;
+      final expCents =
+          (spentByMonth[monthKey] ?? const <ExpenseCategory, int>{}).values
+              .fold<int>(0, (sum, value) => sum + value);
+      final netSavingsCents = incCents - expCents;
+      final explicitCap = overallCapByMonth[monthKey] ?? 0;
+      final catCapSum =
+          (capsByMonth[monthKey] ?? const <ExpenseCategory, BudgetCap>{}).values
+              .fold<int>(0, (sum, cap) => sum + cap.capCents);
+      final plannedCents = explicitCap > 0 ? explicitCap : catCapSum;
+
+      cashflowSheet.appendRow(<CellValue?>[
+        TextCellValue(monthKey),
+        DoubleCellValue(incCents / AppConfig.minorUnitsPerMajor),
+        DoubleCellValue(expCents / AppConfig.minorUnitsPerMajor),
+        DoubleCellValue(netSavingsCents / AppConfig.minorUnitsPerMajor),
+        DoubleCellValue(plannedCents / AppConfig.minorUnitsPerMajor),
+      ]);
+      for (final col in const <int>[1, 2, 3, 4]) {
+        cashflowSheet
+                .cell(
+                  CellIndex.indexByColumnRow(
+                    columnIndex: col,
+                    rowIndex: cashflowRow,
+                  ),
+                )
+                .cellStyle =
+            amountStyle;
+      }
+      cashflowRow++;
     }
 
     final encoded = workbook.encode();
@@ -667,14 +788,24 @@ class BackupLocalDataSourceImpl implements BackupLocalDataSource {
         DatabaseSchema.tableBudgets,
         orderBy: '${DatabaseSchema.colMonthKey} ASC',
       );
+      final incomeRows = await db.query(
+        DatabaseSchema.tableIncomes,
+        where: '${DatabaseSchema.colIsDeleted} = 0',
+        orderBy:
+            '${DatabaseSchema.colIncomeDate} ASC, ${DatabaseSchema.colId} ASC',
+      );
 
       final expenses = expenseRows
           .map(ExpenseModel.fromRow)
           .toList(growable: false);
       final caps = capRows.map(BudgetCapModel.fromRow).toList(growable: false);
+      final incomes = incomeRows
+          .map(IncomeModel.fromRow)
+          .toList(growable: false);
       final bytes = encodeExpensesToExcelBytes(
         expenses: expenses,
         caps: caps,
+        incomes: incomes,
       );
 
       final timestamp = DateFormat('yyyyMMdd_HHmmss').format(_nowProvider());

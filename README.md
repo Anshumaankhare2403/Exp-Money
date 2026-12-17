@@ -1,31 +1,34 @@
 # ExpMoney
 
-**ExpMoney** is an **offline-first Android expense tracker** built with Flutter, local SQLite (`sqflite`), Riverpod 3.x, **Firebase Authentication**, and **Cloud Firestore sync** using Feature-First Clean Architecture.
+**ExpMoney** is an **offline-first Android personal finance & expense tracker** built with Flutter, local SQLite (`sqflite`), Riverpod 3.x, **Firebase Authentication**, and **Cloud Firestore sync** using Feature-First Clean Architecture.
 
-Local SQLite remains the primary fast offline store on your device so logging, budgeting, and exports work instantly with or without connectivity, while signed-in users authenticate via **Email/Password** or **Google Sign-In** and sync data across devices.
+Local SQLite remains the primary fast offline store on your device so logging income and expenses, managing budgets, attaching receipt photos, viewing charts, and exporting reports work instantly with or without connectivity, while signed-in users authenticate via **Email/Password** or **Google Sign-In** and sync data across devices.
 
 ---
 
 ## Key Features
 
-- **Firebase Authentication (`Email/Password` & `Google Sign-In`):** Sign in, create accounts, reset passwords, or continue in local SQLite mode until `google-services.json` is configured.
-- **Offline-First Cloud Firestore Sync:** Local writes commit immediately to SQLite with UUID `sync_id` and soft-delete tombstones, syncing bi-directionally with `users/{uid}/expenses` and `users/{uid}/budgets` using Last-Write-Wins (`updated_at_ms`).
-- **Primary Expense Categories:** Log, edit, filter, and delete expenses across **`Fixed`**, **`Fun`**, and **`Unexpected`**.
-- **Monthly Budget Caps & Threshold Alerts:** Configure per-category spending caps and custom warning thresholds (`50%`–`100%`, defaulting to `80%`) for any `YYYY-MM` period, or copy caps from the previous month.
-- **Real-Time Client-Side Analytics:** Category totals, monthly expenditure, and remaining balance computed deterministically in **integer minor units** (`int amountCents`, `cap_cents`).
+- **Dashboard & Financial Overview:** Live **Total Account Balance** (all-time net cashflow), **Monthly/Yearly Summary** switcher, Total Income, Total Expenses, Monthly Savings & Savings Rate, Income vs. Expenses trend chart, Budget Alerts, and recent Activity.
+- **Income Management:** Organize reusable **Income Sources** (`Salary`, `Business`, `Freelance`, `Investment`, `Rental`, `Gift`, `Other`) and log, edit, or delete income entries with Monthly and Yearly tracking.
+- **Expense Management & Receipt Photos:** Categorize expenses across **`Fixed`**, **`Fun`**, **`Unexpected`**, **`Food`**, **`Travel`**, **`Shopping`**, **`Bills`**, **`Education`**, and **`Other`**, attach/zoom receipt images stored locally inside app-private storage (no broad storage permissions required), and **search + filter transactions** across Activity history.
+- **Overall & Category Budget Management:** Configure both an **Overall Monthly Budget** limit and per-category caps with customizable alert thresholds (`50%`–`100%`, defaulting to `80%`), display remaining budgets, trigger threshold/exceeded banners, and compare **Planned vs. Actual** spending.
+- **Analytics & Reports:** Interactive 12-month Income vs. Expense bars, Expense Category Donut & shares, Income Breakdown, Planned vs. Actual comparisons, and direct `.xlsx`/`.csv` financial report export.
+- **Firebase Authentication & Cloud Firestore Sync:** Offline-first local commits with UUID `sync_id` and soft-delete tombstones, syncing `expenses`, `budgets`, `incomes`, and `income_sources` bi-directionally to Firestore via Last-Write-Wins (`updated_at_ms`).
 - **Light, Pure-Black Dark & System Themes:** Coastal slate-blue (`#8BBBC9`) & mint-cream (`#E6EEE5`) Light Mode, true AMOLED pure-black (`#000000`) Dark Mode, persisted in SQLite (`app_settings`).
-- **Local Export & Backup (`.db`, `.csv`, `.xlsx`):** Export/restore SQLite `.db`, round-trip `.csv`, and export multi-sheet `.xlsx` Excel workbooks (`Expenses` + `Monthly Summary`) via Android Storage Access Framework (SAF).
+- **Local Export & Backup (`.db`, `.csv`, `.xlsx`):** Export/restore SQLite `.db`, round-trip `.csv`, and export multi-sheet `.xlsx` Excel workbooks (`Expenses`, `Monthly Summary`, `Income`, `Cashflow & Savings`) via Android Storage Access Framework (SAF).
 
 ---
 
-## SQLite Schema (Version 3)
+## SQLite Schema (Version 4)
 
 | Table | Purpose | Key Constraints |
 |---|---|---|
-| `categories` | Seeded primary categories (`fixed`, `fun`, `unexpected`) | `id TEXT PRIMARY KEY`, `name UNIQUE` |
+| `categories` | Seeded expense categories (`fixed`..`other`) + `'overall'` (`is_active = 0`) | `id TEXT PRIMARY KEY`, `name UNIQUE` |
 | `months` | Canonical `YYYY-MM` period anchor | `month_key TEXT PRIMARY KEY` |
-| `budgets` | Monthly per-category caps & threshold bps | `UNIQUE (month_key, category_id)`, `sync_id`, `user_id`, `sync_status` |
-| `expenses` | Logged expenses (`YYYY-MM-DD`) | `amount_cents > 0`, `sync_id` UUID, `user_id`, `sync_status`, `is_deleted` |
+| `budgets` | Monthly category & overall caps + threshold bps | `UNIQUE (month_key, category_id)`, `sync_id`, `user_id`, `sync_status` |
+| `expenses` | Logged expenses (`YYYY-MM-DD`) + local `receipt_path` | `amount_cents > 0`, `sync_id` UUID, `user_id`, `sync_status`, `is_deleted` |
+| `income_sources` | Reusable income source definitions | `category_id` (`salary`..`other`), `is_system`, `sync_id`, `user_id`, `is_deleted` |
+| `incomes` | Logged income entries (`YYYY-MM-DD`) | `amount_cents > 0`, `source_id`, `sync_id` UUID, `user_id`, `sync_status`, `is_deleted` |
 | `app_settings` | Local preferences (`theme_mode`, `last_sync_ms_<uid>`) | `setting_key TEXT PRIMARY KEY` |
 
 ---
@@ -34,7 +37,7 @@ Local SQLite remains the primary fast offline store on your device so logging, b
 
 | Component | Package / Tool | Version |
 |---|---|---|
-| Framework | Flutter / Dart | `>=3.44.0` / `^3.10.0` (built on `3.47.9` / `3.13.7`) |
+| Framework | Flutter / Dart | `>=3.44.0` / `^3.10.0` |
 | State Management & DI | `flutter_riverpod` / `riverpod_annotation` | `^3.5.0` / `^4.0.8` |
 | Local Persistence | `sqflite` + `path_provider` + `path` + `uuid` | `^2.4.6` / `^2.1.5` / `^1.9.1` / `^4.7.0` |
 | Auth & Cloud Sync | `firebase_core`, `firebase_auth`, `cloud_firestore`, `google_sign_in` | `^5.3.0`, `^7.2.0`, `^7.3.0`, `^7.2.0` |
@@ -67,5 +70,5 @@ flutter build apk --release
 - **[Backup & Export Specification](docs/BACKUP_AND_EXPORT.md)** — Technical spec for `.db`, `.csv`, and `.xlsx` export/restore.
 - **[Android Compatibility & Security](docs/ANDROID_COMPATIBILITY_AND_SECURITY.md)** — Android 13–17 behavior, permissions, 16 KB alignment, and R8 build notes.
 - **[Architecture Guide](docs/ai-context/ARCHITECTURE.md)** — Clean Architecture layers, Auth/Sync flow, and Riverpod graph.
-- **[Database Schema](docs/ai-context/DATABASE_SCHEMA.md)** — SQLite v3 DDL, Firestore schema, and sync rules.
+- **[Database Schema](docs/ai-context/DATABASE_SCHEMA.md)** — SQLite v4 DDL, Firestore schema, and sync rules.
 - **[Conventions & Extensibility](docs/ai-context/CONVENTIONS.md)** — Naming, error handling, testing, and adding categories safely.

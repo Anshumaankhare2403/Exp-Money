@@ -3,7 +3,13 @@ import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
+import 'package:exp_money/core/widgets/category_visuals.dart';
+import 'package:exp_money/features/analytics/domain/entities/financial_analytics_summary.dart';
+import 'package:exp_money/features/analytics/presentation/widgets/finance_charts.dart';
+import 'package:exp_money/features/budgets/domain/entities/budget_alert_level.dart';
+import 'package:exp_money/features/budgets/domain/entities/monthly_budget_summary.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
+import 'package:exp_money/features/budgets/presentation/widgets/budget_cards.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +23,38 @@ class BudgetSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
+  Future<void> _editOverallCap({
+    required String monthKey,
+    required int currentCapCents,
+    required int currentThresholdBps,
+  }) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _EditBudgetThresholdDialog(
+        title: 'Overall Monthly Budget',
+        amountLabel: 'Overall Cap (${AppConfig.defaultCurrencySymbol})',
+        hintText: '0.00 to disable overall cap',
+        currentCapCents: currentCapCents,
+        currentThresholdBps: currentThresholdBps,
+        onSave: (capCents, thresholdBps) => ref
+            .read(budgetCapActionsProvider.notifier)
+            .saveOverallCap(
+              monthKey: monthKey,
+              capCents: capCents,
+              warningThresholdBps: thresholdBps,
+            ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Overall monthly budget updated.')),
+        );
+    }
+  }
+
   Future<void> _editCap({
     required String monthKey,
     required ExpenseCategory category,
@@ -25,18 +63,29 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
   }) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _EditBudgetCapDialog(
-        monthKey: monthKey,
-        category: category,
+      builder: (_) => _EditBudgetThresholdDialog(
+        title: '${category.label} Budget Cap',
+        amountLabel: 'Monthly Cap (${AppConfig.defaultCurrencySymbol})',
+        hintText: '0.00 to disable cap',
         currentCapCents: currentCapCents,
         currentThresholdBps: currentThresholdBps,
+        onSave: (capCents, thresholdBps) => ref
+            .read(budgetCapActionsProvider.notifier)
+            .saveCap(
+              monthKey: monthKey,
+              category: category,
+              capCents: capCents,
+              warningThresholdBps: thresholdBps,
+            ),
       ),
     );
 
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${category.label} budget cap updated.')),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text('${category.label} budget cap updated.')),
+        );
     }
   }
 
@@ -44,6 +93,8 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
   Widget build(BuildContext context) {
     final monthKey = ref.watch(selectedMonthKeyProvider);
     final capsAsync = ref.watch(monthlyBudgetCapsProvider(monthKey));
+    final overallAsync = ref.watch(overallMonthlyCapProvider(monthKey));
+    final summaryAsync = ref.watch(monthlyBudgetSummaryProvider(monthKey));
     final brand = context.brandColors;
     final theme = Theme.of(context);
 
@@ -51,13 +102,36 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
       body: SafeArea(
         child: capsAsync.when(
           data: (caps) {
+            final summary = summaryAsync.value;
+            final overallCap = overallAsync.value;
             final totalCapCents = caps.values.fold<int>(
               0,
               (sum, item) => sum + item.capCents,
             );
+            final effectiveBudgetCents =
+                overallCap != null && overallCap.capCents > 0
+                ? overallCap.capCents
+                : totalCapCents;
+            final spentCents = summary?.totalExpenditureCents ?? 0;
+            final remainingCents = effectiveBudgetCents > 0
+                ? effectiveBudgetCents - spentCents
+                : 0;
+
+            final plannedEntries = ExpenseCategory.values
+                .map((category) {
+                  final catSummary = summary?.categorySummaries[category];
+                  return PlannedVsActualEntry(
+                    category: category,
+                    plannedCents:
+                        catSummary?.capCents ?? (caps[category]?.capCents ?? 0),
+                    actualCents: catSummary?.spentCents ?? 0,
+                    utilizationBps: catSummary?.utilizationBps ?? 0,
+                  );
+                })
+                .toList(growable: false);
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               children: <Widget>[
                 Row(
                   children: <Widget>[
@@ -80,6 +154,20 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'Previous month',
+                      onPressed: () => ref
+                          .read(selectedMonthKeyProvider.notifier)
+                          .previousMonth(),
+                      icon: const Icon(Icons.chevron_left_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Next month',
+                      onPressed: () => ref
+                          .read(selectedMonthKeyProvider.notifier)
+                          .nextMonth(),
+                      icon: const Icon(Icons.chevron_right_rounded),
+                    ),
                     FilledButton.tonalIcon(
                       onPressed: () => ref
                           .read(budgetCapActionsProvider.notifier)
@@ -90,61 +178,156 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: brand.heroBackground,
-                    borderRadius: BorderRadius.circular(24),
+                InkWell(
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => _editOverallCap(
+                    monthKey: monthKey,
+                    currentCapCents: overallCap?.capCents ?? 0,
+                    currentThresholdBps:
+                        overallCap?.warningThresholdBps ??
+                        AppConfig.defaultWarningThresholdBps,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'Total Monthly Allocation',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: brand.heroForeground.withValues(
-                                alpha: 0.85,
-                              ),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            CurrencyFormatter.formatMinorUnits(totalCapCents),
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              color: brand.heroForeground,
-                              fontWeight: FontWeight.w800,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: brand.heroBackground,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  overallCap != null && overallCap.capCents > 0
+                                      ? 'Overall Monthly Budget Limit'
+                                      : 'Combined Category Allocation',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: brand.heroForeground.withValues(
+                                      alpha: 0.85,
+                                    ),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  effectiveBudgetCents > 0
+                                      ? CurrencyFormatter.formatMinorUnits(
+                                          effectiveBudgetCents,
+                                        )
+                                      : 'Tap to set monthly cap',
+                                  style: theme.textTheme.headlineMedium
+                                      ?.copyWith(
+                                        color: brand.heroForeground,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: const <FontFeature>[
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
                               ],
                             ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: brand.heroChipBackground,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  Icon(
+                                    Icons.edit_rounded,
+                                    size: 14,
+                                    color: brand.heroForeground,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    overallCap != null &&
+                                            overallCap.capCents > 0
+                                        ? 'Edit Cap'
+                                        : 'Set Overall',
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: brand.heroForeground,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (summary != null &&
+                            effectiveBudgetCents > 0) ...<Widget>[
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(999),
+                            child: LinearProgressIndicator(
+                              minHeight: 7,
+                              value: (spentCents / effectiveBudgetCents).clamp(
+                                0.0,
+                                1.0,
+                              ),
+                              backgroundColor: brand.heroForeground.withValues(
+                                alpha: 0.16,
+                              ),
+                              color: remainingCents < 0
+                                  ? brand.dangerAccent
+                                  : brand.heroForeground,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              Text(
+                                'Spent: ${CurrencyFormatter.formatMinorUnits(spentCents)}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: brand.heroForeground.withValues(
+                                    alpha: 0.9,
+                                  ),
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                remainingCents >= 0
+                                    ? 'Remaining: ${CurrencyFormatter.formatMinorUnits(remainingCents)}'
+                                    : 'Exceeded: ${CurrencyFormatter.formatMinorUnits(remainingCents.abs())}',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: remainingCents < 0
+                                      ? brand.dangerAccent
+                                      : brand.heroForeground,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: brand.heroChipBackground,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          '${ExpenseCategory.values.length} Categories',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: brand.heroForeground,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
+                if (summary != null && summary.hasAnyAlert) ...<Widget>[
+                  const SizedBox(height: 12),
+                  BudgetAlertBanner(summary: summary),
+                ],
                 const SizedBox(height: 16),
+                Text(
+                  'Category Spending Limits (${ExpenseCategory.values.length})',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 for (final category in ExpenseCategory.values) ...<Widget>[
                   _BudgetCapTile(
                     category: category,
@@ -152,6 +335,7 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
                     thresholdBps:
                         caps[category]?.warningThresholdBps ??
                         AppConfig.defaultWarningThresholdBps,
+                    summary: summary?.categorySummaries[category],
                     onTap: () => _editCap(
                       monthKey: monthKey,
                       category: category,
@@ -163,6 +347,32 @@ class _BudgetSettingsScreenState extends ConsumerState<BudgetSettingsScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
+                const SizedBox(height: 8),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Planned vs. Actual Spending',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Compare category spending caps against actual expenses recorded in ${MonthKeyUtils.formatReadableMonth(monthKey)}.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        PlannedVsActualComparisonList(entries: plannedEntries),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             );
           },
@@ -181,11 +391,13 @@ class _BudgetCapTile extends StatelessWidget {
     required this.capCents,
     required this.thresholdBps,
     required this.onTap,
+    this.summary,
   });
 
   final ExpenseCategory category;
   final int capCents;
   final int thresholdBps;
+  final CategoryBudgetSummary? summary;
   final VoidCallback onTap;
 
   @override
@@ -193,11 +405,11 @@ class _BudgetCapTile extends StatelessWidget {
     final brand = context.brandColors;
     final theme = Theme.of(context);
     final (Color accent, Color container) = brand.colorsForCategory(category);
-    final icon = switch (category) {
-      ExpenseCategory.fixed => Icons.home_work_rounded,
-      ExpenseCategory.fun => Icons.celebration_rounded,
-      ExpenseCategory.unexpected => Icons.bolt_rounded,
-    };
+    final icon = CategoryVisuals.iconForExpenseCategory(category);
+    final spentCents = summary?.spentCents ?? 0;
+    final isExceeded =
+        summary?.alertLevel == BudgetAlertLevel.exceeded ||
+        summary?.alertLevel == BudgetAlertLevel.reached;
 
     return Card(
       child: InkWell(
@@ -226,10 +438,14 @@ class _BudgetCapTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       capCents > 0
-                          ? 'Alert at ${thresholdBps ~/ 100}% spent'
+                          ? 'Spent ${CurrencyFormatter.formatMinorUnits(spentCents)} • Alert at ${thresholdBps ~/ 100}%'
+                          : spentCents > 0
+                          ? 'Spent ${CurrencyFormatter.formatMinorUnits(spentCents)} • No cap set'
                           : 'Tap to configure monthly cap',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: isExceeded
+                            ? brand.dangerAccent
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -268,25 +484,30 @@ class _BudgetCapTile extends StatelessWidget {
   }
 }
 
-class _EditBudgetCapDialog extends ConsumerStatefulWidget {
-  const _EditBudgetCapDialog({
-    required this.monthKey,
-    required this.category,
+class _EditBudgetThresholdDialog extends StatefulWidget {
+  const _EditBudgetThresholdDialog({
+    required this.title,
+    required this.amountLabel,
+    required this.hintText,
     required this.currentCapCents,
     required this.currentThresholdBps,
+    required this.onSave,
   });
 
-  final String monthKey;
-  final ExpenseCategory category;
+  final String title;
+  final String amountLabel;
+  final String hintText;
   final int currentCapCents;
   final int currentThresholdBps;
+  final Future<void> Function(int capCents, int thresholdBps) onSave;
 
   @override
-  ConsumerState<_EditBudgetCapDialog> createState() =>
-      _EditBudgetCapDialogState();
+  State<_EditBudgetThresholdDialog> createState() =>
+      _EditBudgetThresholdDialogState();
 }
 
-class _EditBudgetCapDialogState extends ConsumerState<_EditBudgetCapDialog> {
+class _EditBudgetThresholdDialogState
+    extends State<_EditBudgetThresholdDialog> {
   late final TextEditingController _capController;
   late int _thresholdPercent;
   var _isSaving = false;
@@ -330,14 +551,7 @@ class _EditBudgetCapDialogState extends ConsumerState<_EditBudgetCapDialog> {
       _errorText = null;
     });
     try {
-      await ref
-          .read(budgetCapActionsProvider.notifier)
-          .saveCap(
-            monthKey: widget.monthKey,
-            category: widget.category,
-            capCents: parsedCents,
-            warningThresholdBps: _thresholdPercent * 100,
-          );
+      await widget.onSave(parsedCents, _thresholdPercent * 100);
       if (mounted) {
         Navigator.of(context).pop(true);
       }
@@ -355,7 +569,7 @@ class _EditBudgetCapDialogState extends ConsumerState<_EditBudgetCapDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text('${widget.category.label} Budget Cap'),
+      title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -364,8 +578,8 @@ class _EditBudgetCapDialogState extends ConsumerState<_EditBudgetCapDialog> {
             enabled: !_isSaving,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: 'Monthly Cap (${AppConfig.defaultCurrencySymbol})',
-              hintText: '0.00 to disable cap',
+              labelText: widget.amountLabel,
+              hintText: widget.hintText,
               errorText: _errorText,
             ),
           ),

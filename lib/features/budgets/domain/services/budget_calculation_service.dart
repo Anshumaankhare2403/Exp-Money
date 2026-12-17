@@ -12,9 +12,11 @@ class BudgetCalculationService {
     required String monthKey,
     required Map<ExpenseCategory, int> spentByCategoryCents,
     required Map<ExpenseCategory, BudgetCap> capsByCategory,
+    int overallCapCents = 0,
+    int overallWarningThresholdBps = AppConfig.defaultWarningThresholdBps,
   }) {
     final summaries = <ExpenseCategory, CategoryBudgetSummary>{};
-    var totalCapCents = 0;
+    var plannedCategoryTotalCents = 0;
     var totalSpentCents = 0;
 
     for (final category in ExpenseCategory.values) {
@@ -24,7 +26,7 @@ class BudgetCalculationService {
       final thresholdBps =
           cap?.warningThresholdBps ?? AppConfig.defaultWarningThresholdBps;
 
-      totalCapCents += capCents;
+      plannedCategoryTotalCents += capCents;
       totalSpentCents += spent;
 
       final remainingCents = capCents > 0 ? capCents - spent : 0;
@@ -49,15 +51,35 @@ class BudgetCalculationService {
       );
     }
 
+    final effectiveTotalCapCents = overallCapCents > 0
+        ? overallCapCents
+        : plannedCategoryTotalCents;
+    final overallUtilizationBps = overallCapCents > 0
+        ? (totalSpentCents * AppConfig.basisPointsTotal) ~/ overallCapCents
+        : (plannedCategoryTotalCents > 0
+              ? (totalSpentCents * AppConfig.basisPointsTotal) ~/
+                    plannedCategoryTotalCents
+              : 0);
+    final overallAlertLevel = _resolveAlertLevel(
+      spentCents: totalSpentCents,
+      capCents: overallCapCents,
+      warningThresholdBps: overallWarningThresholdBps,
+    );
+
     return MonthlyBudgetSummary(
       monthKey: monthKey,
       categorySummaries:
           Map<ExpenseCategory, CategoryBudgetSummary>.unmodifiable(
             summaries,
           ),
-      totalBudgetCapCents: totalCapCents,
+      totalBudgetCapCents: effectiveTotalCapCents,
       totalExpenditureCents: totalSpentCents,
-      remainingBalanceCents: totalCapCents - totalSpentCents,
+      remainingBalanceCents: effectiveTotalCapCents - totalSpentCents,
+      overallMonthlyCapCents: overallCapCents,
+      overallWarningThresholdBps: overallWarningThresholdBps,
+      plannedCategoryTotalCents: plannedCategoryTotalCents,
+      overallAlertLevel: overallAlertLevel,
+      overallUtilizationBps: overallUtilizationBps,
     );
   }
 

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
+import 'package:exp_money/features/analytics/presentation/screens/analytics_screen.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/auth/presentation/screens/sign_in_screen.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:exp_money/features/budgets/presentation/screens/budget_settings_screen.dart';
+import 'package:exp_money/features/expenses/presentation/screens/activity_screen.dart';
 import 'package:exp_money/features/expenses/presentation/screens/dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -184,7 +186,9 @@ class _AppShellState extends State<_AppShell> {
 
   static const List<Widget> _pages = <Widget>[
     DashboardScreen(),
+    ActivityScreen(),
     BudgetSettingsScreen(),
+    AnalyticsScreen(),
     BackupRestoreScreen(),
   ];
 
@@ -203,6 +207,7 @@ class _AppShellState extends State<_AppShell> {
         ),
         child: NavigationBar(
           selectedIndex: _selectedIndex,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (index) =>
               setState(() => _selectedIndex = index),
           destinations: const <NavigationDestination>[
@@ -212,9 +217,19 @@ class _AppShellState extends State<_AppShell> {
               label: 'Overview',
             ),
             NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long_rounded),
+              label: 'Activity',
+            ),
+            NavigationDestination(
               icon: Icon(Icons.donut_large_outlined),
               selectedIcon: Icon(Icons.donut_large_rounded),
               label: 'Budgets',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.insights_outlined),
+              selectedIcon: Icon(Icons.insights_rounded),
+              label: 'Analytics',
             ),
             NavigationDestination(
               icon: Icon(Icons.cloud_sync_outlined),

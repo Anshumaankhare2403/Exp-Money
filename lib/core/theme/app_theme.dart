@@ -29,10 +29,13 @@ abstract final class AppPalette {
 /// Theme extension providing semantic category and brand surfaces across themes.
 class AppBrandColors extends ThemeExtension<AppBrandColors> {
   const AppBrandColors({
+    required this.isDark,
     required this.heroBackground,
     required this.heroForeground,
     required this.heroChipBackground,
     required this.cardBorder,
+    required this.incomeAccent,
+    required this.incomeContainer,
     required this.warningAccent,
     required this.warningContainer,
     required this.dangerAccent,
@@ -45,10 +48,13 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
     required this.unexpectedContainer,
   });
 
+  final bool isDark;
   final Color heroBackground;
   final Color heroForeground;
   final Color heroChipBackground;
   final Color cardBorder;
+  final Color incomeAccent;
+  final Color incomeContainer;
   final Color warningAccent;
   final Color warningContainer;
   final Color dangerAccent;
@@ -61,10 +67,13 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
   final Color unexpectedContainer;
 
   static const AppBrandColors light = AppBrandColors(
+    isDark: false,
     heroBackground: AppPalette.brandBlue,
     heroForeground: AppPalette.brandInk,
     heroChipBackground: AppPalette.brandCream,
     cardBorder: AppPalette.borderLight,
+    incomeAccent: Color(0xFF1F8A5B),
+    incomeContainer: Color(0xFFE0F4EA),
     warningAccent: AppPalette.warningAccent,
     warningContainer: AppPalette.warningSurfaceLight,
     dangerAccent: AppPalette.dangerAccent,
@@ -78,10 +87,13 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
   );
 
   static const AppBrandColors dark = AppBrandColors(
+    isDark: true,
     heroBackground: Color(0xFF234C5A),
     heroForeground: AppPalette.brandCream,
     heroChipBackground: Color(0xFF17333D),
     cardBorder: AppPalette.borderDark,
+    incomeAccent: Color(0xFF5CE0A8),
+    incomeContainer: Color(0xFF143527),
     warningAccent: Color(0xFFE8B054),
     warningContainer: AppPalette.warningSurfaceDark,
     dangerAccent: Color(0xFFE87A7A),
@@ -99,15 +111,42 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
       ExpenseCategory.fixed => (fixedAccent, fixedContainer),
       ExpenseCategory.fun => (funAccent, funContainer),
       ExpenseCategory.unexpected => (unexpectedAccent, unexpectedContainer),
+      ExpenseCategory.food =>
+        isDark
+            ? (const Color(0xFF7FD1AE), const Color(0xFF18362B))
+            : (const Color(0xFF247A59), const Color(0xFFE2F3EC)),
+      ExpenseCategory.travel =>
+        isDark
+            ? (const Color(0xFF78B7F0), const Color(0xFF172D45))
+            : (const Color(0xFF2366A8), const Color(0xFFE3EEF9)),
+      ExpenseCategory.shopping =>
+        isDark
+            ? (const Color(0xFFC39BF0), const Color(0xFF301F45))
+            : (const Color(0xFF6E43A6), const Color(0xFFF0E8FA)),
+      ExpenseCategory.bills =>
+        isDark
+            ? (const Color(0xFFE68D9E), const Color(0xFF3C1C24))
+            : (const Color(0xFF9F364C), const Color(0xFFF9E5EA)),
+      ExpenseCategory.education =>
+        isDark
+            ? (const Color(0xFF6FD3DF), const Color(0xFF16353B))
+            : (const Color(0xFF1F6E7A), const Color(0xFFE0F1F4)),
+      ExpenseCategory.other =>
+        isDark
+            ? (const Color(0xFFA7B3BA), const Color(0xFF22282C))
+            : (const Color(0xFF52626B), const Color(0xFFE9EEF0)),
     };
   }
 
   @override
   AppBrandColors copyWith({
+    bool? isDark,
     Color? heroBackground,
     Color? heroForeground,
     Color? heroChipBackground,
     Color? cardBorder,
+    Color? incomeAccent,
+    Color? incomeContainer,
     Color? warningAccent,
     Color? warningContainer,
     Color? dangerAccent,
@@ -120,10 +159,13 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
     Color? unexpectedContainer,
   }) {
     return AppBrandColors(
+      isDark: isDark ?? this.isDark,
       heroBackground: heroBackground ?? this.heroBackground,
       heroForeground: heroForeground ?? this.heroForeground,
       heroChipBackground: heroChipBackground ?? this.heroChipBackground,
       cardBorder: cardBorder ?? this.cardBorder,
+      incomeAccent: incomeAccent ?? this.incomeAccent,
+      incomeContainer: incomeContainer ?? this.incomeContainer,
       warningAccent: warningAccent ?? this.warningAccent,
       warningContainer: warningContainer ?? this.warningContainer,
       dangerAccent: dangerAccent ?? this.dangerAccent,
@@ -141,6 +183,7 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
   AppBrandColors lerp(covariant AppBrandColors? other, double t) {
     if (other is! AppBrandColors) return this;
     return AppBrandColors(
+      isDark: t < 0.5 ? isDark : other.isDark,
       heroBackground: Color.lerp(heroBackground, other.heroBackground, t)!,
       heroForeground: Color.lerp(heroForeground, other.heroForeground, t)!,
       heroChipBackground: Color.lerp(
@@ -149,6 +192,8 @@ class AppBrandColors extends ThemeExtension<AppBrandColors> {
         t,
       )!,
       cardBorder: Color.lerp(cardBorder, other.cardBorder, t)!,
+      incomeAccent: Color.lerp(incomeAccent, other.incomeAccent, t)!,
+      incomeContainer: Color.lerp(incomeContainer, other.incomeContainer, t)!,
       warningAccent: Color.lerp(warningAccent, other.warningAccent, t)!,
       warningContainer: Color.lerp(
         warningContainer,
@@ -337,7 +382,7 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected
                 ? colorScheme.onSurface

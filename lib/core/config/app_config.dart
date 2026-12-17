@@ -6,7 +6,9 @@ abstract final class AppConfig {
   // Local SQLite Configuration
   static const String databaseDirectoryName = 'database';
   static const String databaseFileName = 'exp_money.db';
-  static const int databaseVersion = 3;
+  static const String receiptsDirectoryName = 'receipts';
+  static const int databaseVersion = 4;
+  static const int maxReceiptImageSizeBytes = 10 * 1024 * 1024; // 10 MiB guard
 
   // App Settings Keys
   static const String settingThemeModeKey = 'theme_mode';
@@ -18,11 +20,29 @@ abstract final class AppConfig {
   static const String firestoreUsersCollection = 'users';
   static const String firestoreExpensesCollection = 'expenses';
   static const String firestoreBudgetsCollection = 'budgets';
+  static const String firestoreIncomesCollection = 'incomes';
+  static const String firestoreIncomeSourcesCollection = 'income_sources';
 
-  // Core Seeded Category IDs (immutable primary domain keys)
+  // Core & Extended Expense Category IDs
   static const String categoryFixedId = 'fixed';
   static const String categoryFunId = 'fun';
   static const String categoryUnexpectedId = 'unexpected';
+  static const String categoryFoodId = 'food';
+  static const String categoryTravelId = 'travel';
+  static const String categoryShoppingId = 'shopping';
+  static const String categoryBillsId = 'bills';
+  static const String categoryEducationId = 'education';
+  static const String categoryOtherId = 'other';
+  static const String budgetOverallCategoryId = 'overall';
+
+  // Income Category IDs
+  static const String incomeSalaryId = 'salary';
+  static const String incomeBusinessId = 'business';
+  static const String incomeFreelanceId = 'freelance';
+  static const String incomeInvestmentId = 'investment';
+  static const String incomeRentalId = 'rental';
+  static const String incomeGiftId = 'gift';
+  static const String incomeOtherId = 'other';
 
   // Budget Threshold Rules (Basis Points: 10000 = 100.00%)
   static const int basisPointsTotal = 10000;

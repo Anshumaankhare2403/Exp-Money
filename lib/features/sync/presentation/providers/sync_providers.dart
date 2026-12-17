@@ -2,6 +2,7 @@ import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:exp_money/features/income/presentation/providers/income_providers.dart';
 import 'package:exp_money/features/sync/data/datasources/sync_local_data_source.dart';
 import 'package:exp_money/features/sync/data/datasources/sync_remote_data_source.dart';
 import 'package:exp_money/features/sync/data/repositories/sync_repository_impl.dart';
@@ -52,10 +53,7 @@ class SyncController extends _$SyncController {
     if (ref.mounted) {
       state = nextState;
       if (nextState.hasValue) {
-        ref
-          ..invalidate(monthlyExpensesProvider)
-          ..invalidate(monthlyBudgetCapsProvider)
-          ..invalidate(lastSyncTimeProvider(userId));
+        _invalidateAllDataProviders(userId);
       }
     }
     return nextState.value;
@@ -72,13 +70,24 @@ class SyncController extends _$SyncController {
       final summary = await ref.read(syncRepositoryProvider).syncNow(userId);
       if (ref.mounted) {
         state = AsyncData(summary);
-        ref
-          ..invalidate(monthlyExpensesProvider)
-          ..invalidate(monthlyBudgetCapsProvider)
-          ..invalidate(lastSyncTimeProvider(userId));
+        _invalidateAllDataProviders(userId);
       }
     } on Object {
       // Keep local offline write intact when network is unavailable.
     }
+  }
+
+  void _invalidateAllDataProviders(String userId) {
+    ref
+      ..invalidate(monthlyExpensesProvider)
+      ..invalidate(yearlyExpensesProvider)
+      ..invalidate(allExpensesProvider)
+      ..invalidate(monthlyBudgetCapsProvider)
+      ..invalidate(overallMonthlyCapProvider)
+      ..invalidate(monthlyIncomesProvider)
+      ..invalidate(yearlyIncomesProvider)
+      ..invalidate(allIncomesProvider)
+      ..invalidate(incomeSourcesProvider)
+      ..invalidate(lastSyncTimeProvider(userId));
   }
 }

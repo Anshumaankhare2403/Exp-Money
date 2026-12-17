@@ -6,6 +6,8 @@ class SyncSummary {
     required this.pulledExpenses,
     required this.pulledBudgets,
     required this.syncedAtMs,
+    this.pushedIncomes = 0,
+    this.pulledIncomes = 0,
   });
 
   final int pushedExpenses;
@@ -13,7 +15,14 @@ class SyncSummary {
   final int pulledExpenses;
   final int pulledBudgets;
   final int syncedAtMs;
+  final int pushedIncomes;
+  final int pulledIncomes;
 
   int get totalSynced =>
-      pushedExpenses + pushedBudgets + pulledExpenses + pulledBudgets;
+      pushedExpenses +
+      pushedBudgets +
+      pushedIncomes +
+      pulledExpenses +
+      pulledBudgets +
+      pulledIncomes;
 }

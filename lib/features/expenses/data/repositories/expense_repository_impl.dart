@@ -1,13 +1,18 @@
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
+import 'package:exp_money/features/expenses/data/datasources/receipt_storage_service.dart';
 import 'package:exp_money/features/expenses/data/models/expense_model.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:exp_money/features/expenses/domain/repositories/expense_repository.dart';
 
 class ExpenseRepositoryImpl implements ExpenseRepository {
-  const ExpenseRepositoryImpl(this._localDataSource);
+  ExpenseRepositoryImpl(
+    this._localDataSource, {
+    ReceiptStorageService? receiptStorageService,
+  }) : _receiptStorage = receiptStorageService ?? ReceiptStorageService();
 
   final ExpenseLocalDataSource _localDataSource;
+  final ReceiptStorageService _receiptStorage;
 
   @override
   Future<List<Expense>> getExpensesByMonth(
@@ -20,6 +25,18 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       categoryId: category?.id,
       userId: userId,
     );
+    return models.map((model) => model.toEntity()).toList(growable: false);
+  }
+
+  @override
+  Future<List<Expense>> getExpensesByYear(String year, {String? userId}) async {
+    final models = await _localDataSource.fetchByYear(year, userId: userId);
+    return models.map((model) => model.toEntity()).toList(growable: false);
+  }
+
+  @override
+  Future<List<Expense>> getAllExpenses({String? userId}) async {
+    final models = await _localDataSource.fetchAll(userId: userId);
     return models.map((model) => model.toEntity()).toList(growable: false);
   }
 
@@ -56,4 +73,12 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
 
   @override
   Future<void> deleteExpense(int id) => _localDataSource.deleteById(id);
+
+  @override
+  Future<String?> pickAndSaveReceiptImage() =>
+      _receiptStorage.pickAndSaveReceipt();
+
+  @override
+  Future<void> deleteReceiptImage(String? path) =>
+      _receiptStorage.deleteReceipt(path);
 }

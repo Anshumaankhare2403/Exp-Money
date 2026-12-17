@@ -13,6 +13,7 @@ class Expense {
     required this.updatedAtMs,
     this.id,
     this.note,
+    this.receiptPath,
     this.syncId,
     this.userId,
     this.syncStatus = AppConfig.syncStatusPending,
@@ -26,6 +27,7 @@ class Expense {
   final int amountCents;
   final String expenseDate;
   final String? note;
+  final String? receiptPath;
   final int createdAtMs;
   final int updatedAtMs;
   final String? syncId;
@@ -42,6 +44,8 @@ class Expense {
     String? expenseDate,
     String? note,
     bool clearNote = false,
+    String? receiptPath,
+    bool clearReceiptPath = false,
     int? createdAtMs,
     int? updatedAtMs,
     String? syncId,
@@ -57,6 +61,7 @@ class Expense {
       amountCents: amountCents ?? this.amountCents,
       expenseDate: expenseDate ?? this.expenseDate,
       note: clearNote ? null : (note ?? this.note),
+      receiptPath: clearReceiptPath ? null : (receiptPath ?? this.receiptPath),
       createdAtMs: createdAtMs ?? this.createdAtMs,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
       syncId: syncId ?? this.syncId,
@@ -77,6 +82,7 @@ class Expense {
         other.amountCents == amountCents &&
         other.expenseDate == expenseDate &&
         other.note == note &&
+        other.receiptPath == receiptPath &&
         other.createdAtMs == createdAtMs &&
         other.updatedAtMs == updatedAtMs &&
         other.syncId == syncId &&
@@ -94,6 +100,7 @@ class Expense {
     amountCents,
     expenseDate,
     note,
+    receiptPath,
     createdAtMs,
     updatedAtMs,
     syncId,
