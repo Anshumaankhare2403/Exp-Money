@@ -82,11 +82,13 @@ class FinancialOverviewSummary {
     required this.expenseShares,
     required this.incomeShares,
     required this.plannedVsActual,
+    this.openingBalanceCents = 0,
   });
 
   final String monthKey;
   final String year;
   final FinancialPeriodMode periodMode;
+  final int openingBalanceCents;
   final int accountBalanceCents;
   final int allTimeIncomeCents;
   final int allTimeExpenseCents;

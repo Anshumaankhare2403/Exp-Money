@@ -76,7 +76,7 @@
 - `is_deleted INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0, 1))`
 
 ### `app_settings` (v2)
-- `setting_key TEXT PRIMARY KEY` (e.g. `'theme_mode'`, `'last_sync_ms_<uid>'`)
+- `setting_key TEXT PRIMARY KEY` (e.g. `'theme_mode'`, `'opening_balance_cents_<uid|local>'`, `'last_sync_ms_<uid>'`)
 - `setting_value TEXT NOT NULL`
 - `updated_at_ms INTEGER NOT NULL`
 

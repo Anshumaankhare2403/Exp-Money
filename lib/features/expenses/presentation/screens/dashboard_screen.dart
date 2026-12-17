@@ -6,6 +6,7 @@ import 'package:exp_money/core/widgets/brand_logo_badge.dart';
 import 'package:exp_money/features/analytics/domain/entities/financial_analytics_summary.dart';
 import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
 import 'package:exp_money/features/analytics/presentation/widgets/finance_charts.dart';
+import 'package:exp_money/features/analytics/presentation/widgets/opening_balance_dialog.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/budgets/domain/entities/monthly_budget_summary.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
@@ -237,6 +238,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               data: (overview) => _FinancialOverviewHeroCard(
                 overview: overview,
                 budgetSummary: summaryAsync.value,
+                onEditOpeningBalance: () => showOpeningBalanceDialog(
+                  context,
+                  currentOpeningBalanceCents: overview.openingBalanceCents,
+                ),
               ),
               loading: () => const Padding(
                 padding: EdgeInsets.all(24),
@@ -385,10 +390,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 class _FinancialOverviewHeroCard extends StatelessWidget {
   const _FinancialOverviewHeroCard({
     required this.overview,
+    required this.onEditOpeningBalance,
     this.budgetSummary,
   });
 
   final FinancialOverviewSummary overview;
+  final VoidCallback onEditOpeningBalance;
   final MonthlyBudgetSummary? budgetSummary;
 
   @override
@@ -404,6 +411,10 @@ class _FinancialOverviewHeroCard extends StatelessWidget {
             1.0,
           )
         : 0.0;
+    final needsStartingBalanceHint =
+        overview.openingBalanceCents == 0 &&
+        overview.allTimeIncomeCents == 0 &&
+        overview.allTimeExpenseCents > 0;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -458,6 +469,80 @@ class _FinancialOverviewHeroCard extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: onEditOpeningBalance,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: brand.heroChipBackground,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    overview.openingBalanceCents > 0
+                        ? Icons.account_balance_wallet_outlined
+                        : Icons.add_circle_outline_rounded,
+                    size: 15,
+                    color: brand.heroForeground,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      overview.openingBalanceCents > 0
+                          ? 'Opening: ${CurrencyFormatter.formatMinorUnits(overview.openingBalanceCents)}'
+                          : 'Set Opening Balance',
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: brand.heroForeground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (overview.openingBalanceCents > 0) ...<Widget>[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.edit_rounded,
+                      size: 13,
+                      color: brand.heroForeground.withValues(alpha: 0.8),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          if (needsStartingBalanceHint) ...<Widget>[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: brand.heroChipBackground.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: brand.heroForeground,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'No income or opening balance set yet — tap "Set Opening Balance" or "Add Income" (allowance, stipend, salary).',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: brand.heroForeground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: <Widget>[

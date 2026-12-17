@@ -31,6 +31,7 @@ class AnalyticsCalculationService {
     required List<Expense> allExpenses,
     required List<Income> allIncomes,
     required Map<ExpenseCategory, BudgetCap> selectedMonthCaps,
+    int openingBalanceCents = 0,
   }) {
     final year = selectedMonthKey.substring(0, 4);
 
@@ -155,7 +156,9 @@ class AnalyticsCalculationService {
       monthKey: selectedMonthKey,
       year: year,
       periodMode: periodMode,
-      accountBalanceCents: allTimeIncomeCents - allTimeExpenseCents,
+      openingBalanceCents: openingBalanceCents,
+      accountBalanceCents:
+          openingBalanceCents + allTimeIncomeCents - allTimeExpenseCents,
       allTimeIncomeCents: allTimeIncomeCents,
       allTimeExpenseCents: allTimeExpenseCents,
       periodIncomeCents: periodIncomeCents,

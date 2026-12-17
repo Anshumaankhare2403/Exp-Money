@@ -1,5 +1,6 @@
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/app_database.dart';
+import 'package:exp_money/core/database/sqlite_balance_preferences.dart';
 import 'package:exp_money/features/budgets/data/datasources/budget_local_data_source.dart';
 import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
@@ -22,6 +23,7 @@ void main() {
   late ExpenseLocalDataSourceImpl expenseDs;
   late BudgetLocalDataSourceImpl budgetDs;
   late IncomeLocalDataSourceImpl incomeDs;
+  late SqliteBalancePreferences balancePrefs;
   late SyncLocalDataSourceImpl syncLocalDs;
   late _MockSyncRemoteDataSource remoteDs;
   late SyncRepositoryImpl syncRepo;
@@ -31,6 +33,7 @@ void main() {
     expenseDs = ExpenseLocalDataSourceImpl(appDatabase);
     budgetDs = BudgetLocalDataSourceImpl(appDatabase);
     incomeDs = IncomeLocalDataSourceImpl(appDatabase);
+    balancePrefs = SqliteBalancePreferences(appDatabase);
     syncLocalDs = SyncLocalDataSourceImpl(appDatabase);
     remoteDs = _MockSyncRemoteDataSource();
     syncRepo = SyncRepositoryImpl(
@@ -96,6 +99,7 @@ void main() {
           updatedAtMs: 5000,
         ),
       );
+      await balancePrefs.saveOpeningBalanceCents(200000);
 
       when(() => remoteDs.pushBudgets(any(), any())).thenAnswer((_) async {});
       when(() => remoteDs.pushExpenses(any(), any())).thenAnswer((_) async {});
@@ -201,6 +205,11 @@ void main() {
 
       final sources = await incomeDs.fetchSources(userId: 'uid_1');
       expect(sources.any((s) => s.name == 'Remote Consulting'), isTrue);
+      expect(
+        await balancePrefs.loadOpeningBalanceCents(userId: 'uid_1'),
+        200000,
+      );
+      expect(await balancePrefs.loadOpeningBalanceCents(), 0);
       expect(
         await syncRepo.getLastSyncTime('uid_1'),
         DateTime.fromMillisecondsSinceEpoch(9000),

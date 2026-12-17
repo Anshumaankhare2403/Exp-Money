@@ -73,6 +73,43 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
           <String, Object?>{DatabaseSchema.colUserId: userId},
           where: '${DatabaseSchema.colUserId} IS NULL',
         );
+
+        const localOpeningKey =
+            '${AppConfig.settingOpeningBalancePrefix}${AppConfig.settingOpeningBalanceLocalSuffix}';
+        final userOpeningKey =
+            '${AppConfig.settingOpeningBalancePrefix}$userId';
+        final localOpeningRows = await txn.query(
+          DatabaseSchema.tableAppSettings,
+          where: '${DatabaseSchema.colSettingKey} = ?',
+          whereArgs: const <Object?>[localOpeningKey],
+          limit: 1,
+        );
+        if (localOpeningRows.isNotEmpty) {
+          final existingUserRows = await txn.query(
+            DatabaseSchema.tableAppSettings,
+            where: '${DatabaseSchema.colSettingKey} = ?',
+            whereArgs: <Object?>[userOpeningKey],
+            limit: 1,
+          );
+          if (existingUserRows.isEmpty) {
+            await txn.insert(
+              DatabaseSchema.tableAppSettings,
+              <String, Object?>{
+                DatabaseSchema.colSettingKey: userOpeningKey,
+                DatabaseSchema.colSettingValue:
+                    localOpeningRows.single[DatabaseSchema.colSettingValue],
+                DatabaseSchema.colUpdatedAtMs:
+                    localOpeningRows.single[DatabaseSchema.colUpdatedAtMs],
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+          await txn.delete(
+            DatabaseSchema.tableAppSettings,
+            where: '${DatabaseSchema.colSettingKey} = ?',
+            whereArgs: const <Object?>[localOpeningKey],
+          );
+        }
       });
     } on DatabaseException catch (e) {
       throw LocalDatabaseException('Failed to claim offline records', e);

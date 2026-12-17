@@ -96,6 +96,54 @@ final class ThemePreferencesProvider
 
 String _$themePreferencesHash() => r'9984b30534a3a374fdf3aa90bcb1809a50413749';
 
+@ProviderFor(balancePreferences)
+final balancePreferencesProvider = BalancePreferencesProvider._();
+
+final class BalancePreferencesProvider
+    extends
+        $FunctionalProvider<
+          BalancePreferences,
+          BalancePreferences,
+          BalancePreferences
+        >
+    with $Provider<BalancePreferences> {
+  BalancePreferencesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'balancePreferencesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$balancePreferencesHash();
+
+  @$internal
+  @override
+  $ProviderElement<BalancePreferences> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  BalancePreferences create(Ref ref) {
+    return balancePreferences(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BalancePreferences value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BalancePreferences>(value),
+    );
+  }
+}
+
+String _$balancePreferencesHash() =>
+    r'8d0e0b882a5c32db9ffa5e8f8da3fdfaad6761e0';
+
 @ProviderFor(AppThemeMode)
 final appThemeModeProvider = AppThemeModeProvider._();
 

@@ -13,6 +13,8 @@ abstract final class AppConfig {
   // App Settings Keys
   static const String settingThemeModeKey = 'theme_mode';
   static const String settingLastSyncPrefix = 'last_sync_ms_';
+  static const String settingOpeningBalancePrefix = 'opening_balance_cents_';
+  static const String settingOpeningBalanceLocalSuffix = 'local';
 
   // Cloud Sync & Firestore Constants
   static const String syncStatusPending = 'pending';
