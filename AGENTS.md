@@ -1,10 +1,10 @@
 # AGENTS.md — ExpMoney Engineering Instructions
 
 ## Project Purpose & Architecture
-ExpMoney is an **offline-first Android Expense Tracker** built with Flutter, local SQLite, Firebase Authentication, and Cloud Firestore sync.
-It manages monthly budgets and expenses across three primary categories (`Fixed`, `Fun`, `Unexpected`) with real-time totals, remaining balance, threshold alerts, local `.db`/`.csv`/`.xlsx` backup & export, and per-user cloud sync.
+ExpMoney is an **offline-first Android Personal Finance & Expense Tracker** built with Flutter, local SQLite, Firebase Authentication, and Cloud Firestore sync.
+It manages total account balance, income sources & records, monthly budgets (overall + 9 expense categories: `Fixed`, `Fun`, `Unexpected`, `Food`, `Travel`, `Shopping`, `Bills`, `Education`, `Other`), receipt photo attachments, searchable activity, real-time analytics/reports, local `.db`/`.csv`/`.xlsx` backup & export, and per-user cloud sync.
 
-- **Offline-First + Cloud Sync Invariant:** Local SQLite (`sqflite`) is the fast local source of truth; signed-in users authenticate via Firebase Auth (Email/Password + Google Sign-In) and sync `expenses` and `budgets` to Cloud Firestore (`INTERNET` permission enabled).
+- **Offline-First + Cloud Sync Invariant:** Local SQLite (`sqflite`) is the fast local source of truth; signed-in users authenticate via Firebase Auth (Email/Password + Google Sign-In) and sync `expenses`, `budgets`, `incomes`, and `income_sources` to Cloud Firestore (`INTERNET` permission enabled).
 
 ## Tech Stack
 - **Framework:** Flutter (`>=3.44.0`) / Dart (`^3.10.0`)
@@ -33,8 +33,10 @@ For every release/version (`X.Y.Z`):
 ## Directory Map
 - `lib/core/` — App constants (`app_config.dart`), Firebase bootstrap (`firebase/`), SQLite singleton/schema/migrations (`database/`), errors, theme, formatters
 - `lib/features/auth/` — Email/Password & Google Sign-In, auth gate, account state (`data/`, `domain/`, `presentation/`)
-- `lib/features/expenses/` — Expense logging CRUD (`data/`, `domain/`, `presentation/`)
-- `lib/features/budgets/` — Monthly category caps, real-time calculation service, threshold alerts (`data/`, `domain/`, `presentation/`)
+- `lib/features/expenses/` — Expense logging CRUD, local receipt image attachments (`receipt_path`), and unified Activity search (`data/`, `domain/`, `presentation/`)
+- `lib/features/income/` — Income sources & income record CRUD across `Salary`, `Business`, `Freelance`, `Investment`, `Rental`, `Gift`, `Other` (`data/`, `domain/`, `presentation/`)
+- `lib/features/budgets/` — Overall monthly & category caps, real-time calculation service, threshold alerts, and Planned vs Actual comparison (`data/`, `domain/`, `presentation/`)
+- `lib/features/analytics/` — Dashboard KPIs, Cashflow bars, Category Donut, Monthly/Yearly financial summaries (`domain/`, `presentation/`)
 - `lib/features/sync/` — Offline-first SQLite <-> Cloud Firestore bi-directional sync (`data/`, `domain/`, `presentation/`)
 - `lib/features/backup/` — Local `.db`, `.csv`, and `.xlsx` export/import via SAF (`data/`, `domain/`, `presentation/`)
 - `test/` — Mirrors `lib/`; uses `sqflite_common_ffi` for SQLite repository tests and `mocktail` for Firebase/widget tests

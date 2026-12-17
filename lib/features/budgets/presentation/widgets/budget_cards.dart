@@ -1,8 +1,8 @@
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
+import 'package:exp_money/core/widgets/category_visuals.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_alert_level.dart';
 import 'package:exp_money/features/budgets/domain/entities/monthly_budget_summary.dart';
-import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:flutter/material.dart';
 
 class BudgetAlertBanner extends StatelessWidget {
@@ -24,15 +24,20 @@ class BudgetAlertBanner extends StatelessWidget {
         )
         .toList(growable: false);
 
-    if (triggered.isEmpty) {
+    final overallTriggered = summary.hasOverallAlert;
+    if (triggered.isEmpty && !overallTriggered) {
       return const SizedBox.shrink();
     }
 
-    final hasExceeded = triggered.any(
-      (item) =>
-          item.alertLevel == BudgetAlertLevel.exceeded ||
-          item.alertLevel == BudgetAlertLevel.reached,
-    );
+    final hasExceeded =
+        (overallTriggered &&
+            (summary.overallAlertLevel == BudgetAlertLevel.exceeded ||
+                summary.overallAlertLevel == BudgetAlertLevel.reached)) ||
+        triggered.any(
+          (item) =>
+              item.alertLevel == BudgetAlertLevel.exceeded ||
+              item.alertLevel == BudgetAlertLevel.reached,
+        );
 
     final brand = context.brandColors;
     final containerColor = hasExceeded
@@ -40,12 +45,15 @@ class BudgetAlertBanner extends StatelessWidget {
         : brand.warningContainer;
     final accentColor = hasExceeded ? brand.dangerAccent : brand.warningAccent;
 
-    final message = triggered
-        .map((item) {
-          final pct = item.utilizationBps ~/ 100;
-          return '${item.category.label} at $pct%';
-        })
-        .join('  •  ');
+    final parts = <String>[
+      if (overallTriggered)
+        'Monthly Budget at ${summary.overallUtilizationBps ~/ 100}%',
+      ...triggered.map((item) {
+        final pct = item.utilizationBps ~/ 100;
+        return '${item.category.label} at $pct%';
+      }),
+    ];
+    final message = parts.join('  •  ');
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -115,11 +123,7 @@ class CategoryBudgetCard extends StatelessWidget {
       summary.category,
     );
 
-    final iconData = switch (summary.category) {
-      ExpenseCategory.fixed => Icons.home_work_rounded,
-      ExpenseCategory.fun => Icons.celebration_rounded,
-      ExpenseCategory.unexpected => Icons.bolt_rounded,
-    };
+    final iconData = CategoryVisuals.iconForExpenseCategory(summary.category);
 
     final progress = summary.capCents > 0
         ? (summary.spentCents / summary.capCents).clamp(0.0, 1.0)

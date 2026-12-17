@@ -23,7 +23,7 @@ void main() {
   });
 
   test(
-    'enables foreign keys and seeds primary categories on creation',
+    'enables foreign keys and seeds primary and extended categories on creation',
     () async {
       final db = await appDatabase.database;
 
@@ -36,8 +36,29 @@ void main() {
       );
       expect(
         categories.map((row) => row[DatabaseSchema.colId]).toList(),
-        <String>['fixed', 'fun', 'unexpected'],
+        <String>[
+          'overall',
+          'fixed',
+          'fun',
+          'unexpected',
+          'food',
+          'travel',
+          'shopping',
+          'bills',
+          'education',
+          'other',
+        ],
       );
+
+      final activeCategories = await db.query(
+        DatabaseSchema.tableCategories,
+        where: '${DatabaseSchema.colIsActive} = 1',
+        orderBy: '${DatabaseSchema.colSortOrder} ASC',
+      );
+      expect(activeCategories.length, 9);
+
+      final incomeSources = await db.query(DatabaseSchema.tableIncomeSources);
+      expect(incomeSources.length, 4);
     },
   );
 
@@ -88,10 +109,10 @@ void main() {
     );
   });
 
-  test('upgrades v1 database to v2 without losing existing data', () async {
+  test('upgrades v1 database to v4 without losing existing data', () async {
     ensureSqfliteFfiInitialized();
     final tempDir = await Directory.systemTemp.createTemp('exp_money_mig_');
-    final dbPath = p.join(tempDir.path, 'mig_v1_v2.db');
+    final dbPath = p.join(tempDir.path, 'mig_v1_v4.db');
 
     // 1. Seed a v1 database directly
     final v1Db = await databaseFactoryFfi.openDatabase(
@@ -122,24 +143,34 @@ void main() {
     });
     await v1Db.close();
 
-    // 2. Open with AppDatabase (v2) and verify migration + data retention
+    // 2. Open with AppDatabase (v4) and verify migration + data retention
     final upgradedAppDb = createFileTestDatabase(
       tempDir,
-      fileName: 'mig_v1_v2.db',
+      fileName: 'mig_v1_v4.db',
     );
     try {
       final db = await upgradedAppDb.database;
       final versionRows = await db.rawQuery('PRAGMA user_version;');
-      expect(versionRows.single.values.first, 3);
+      expect(versionRows.single.values.first, 4);
 
       final expenses = await db.query(DatabaseSchema.tableExpenses);
       expect(expenses.length, 1);
       expect(expenses.single[DatabaseSchema.colTitle], 'Coffee');
+      expect(expenses.single[DatabaseSchema.colReceiptPath], isNull);
       expect(
         (expenses.single[DatabaseSchema.colSyncId] as String?)?.isNotEmpty,
         isTrue,
       );
       expect(expenses.single[DatabaseSchema.colIsDeleted], 0);
+
+      final incomeSources = await db.query(DatabaseSchema.tableIncomeSources);
+      expect(incomeSources.length, 4);
+
+      final categories = await db.query(
+        DatabaseSchema.tableCategories,
+        where: '${DatabaseSchema.colIsActive} = 1',
+      );
+      expect(categories.length, 9);
 
       final prefs = SqliteThemePreferences(upgradedAppDb);
       expect(await prefs.loadThemeMode(), ThemeMode.system);
@@ -152,4 +183,97 @@ void main() {
       }
     }
   });
+
+  test(
+    'upgrades v3 database to v4 while preserving existing expenses and budgets',
+    () async {
+      ensureSqfliteFfiInitialized();
+      final tempDir = await Directory.systemTemp.createTemp('exp_money_v3_v4_');
+      final dbPath = p.join(tempDir.path, 'mig_v3_v4.db');
+
+      final v3Db = await databaseFactoryFfi.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 3,
+          onConfigure: (db) =>
+              db.execute(DatabaseSchema.pragmaEnableForeignKeys),
+          onCreate: (db, version) async {
+            await db.transaction((txn) async {
+              await DatabaseMigrations.createV1(txn, 1000);
+              await DatabaseMigrations.upgrade(
+                txn,
+                oldVersion: 1,
+                newVersion: 3,
+                nowMs: 2000,
+              );
+            });
+          },
+        ),
+      );
+      await v3Db.insert(DatabaseSchema.tableMonths, <String, Object?>{
+        DatabaseSchema.colMonthKey: '2026-12',
+        DatabaseSchema.colCreatedAtMs: 2000,
+        DatabaseSchema.colUpdatedAtMs: 2000,
+      });
+      await v3Db.insert(DatabaseSchema.tableBudgets, <String, Object?>{
+        DatabaseSchema.colMonthKey: '2026-12',
+        DatabaseSchema.colCategoryId: 'fixed',
+        DatabaseSchema.colCapCents: 100000,
+        DatabaseSchema.colWarningThresholdBps: 8000,
+        DatabaseSchema.colCreatedAtMs: 2000,
+        DatabaseSchema.colUpdatedAtMs: 2000,
+        DatabaseSchema.colSyncId: '2026-12_fixed',
+        DatabaseSchema.colSyncStatus: 'pending',
+      });
+      await v3Db.insert(DatabaseSchema.tableExpenses, <String, Object?>{
+        DatabaseSchema.colMonthKey: '2026-12',
+        DatabaseSchema.colCategoryId: 'fixed',
+        DatabaseSchema.colTitle: 'Existing Rent',
+        DatabaseSchema.colAmountCents: 50000,
+        DatabaseSchema.colExpenseDate: '2026-12-01',
+        DatabaseSchema.colCreatedAtMs: 2000,
+        DatabaseSchema.colUpdatedAtMs: 2000,
+        DatabaseSchema.colSyncId: 'v3-expense-1',
+        DatabaseSchema.colSyncStatus: 'pending',
+        DatabaseSchema.colIsDeleted: 0,
+      });
+      await v3Db.close();
+
+      final upgradedAppDb = createFileTestDatabase(
+        tempDir,
+        fileName: 'mig_v3_v4.db',
+      );
+      try {
+        final db = await upgradedAppDb.database;
+        final versionRows = await db.rawQuery('PRAGMA user_version;');
+        expect(versionRows.single.values.first, 4);
+
+        final expenses = await db.query(DatabaseSchema.tableExpenses);
+        expect(expenses.length, 1);
+        expect(expenses.single[DatabaseSchema.colTitle], 'Existing Rent');
+        expect(expenses.single[DatabaseSchema.colReceiptPath], isNull);
+
+        final budgets = await db.query(DatabaseSchema.tableBudgets);
+        expect(budgets.length, 1);
+        expect(budgets.single[DatabaseSchema.colCapCents], 100000);
+
+        final categories = await db.query(
+          DatabaseSchema.tableCategories,
+          orderBy: '${DatabaseSchema.colSortOrder} ASC',
+        );
+        expect(categories.length, 10);
+
+        final sources = await db.query(DatabaseSchema.tableIncomeSources);
+        expect(sources.length, 4);
+
+        final incomes = await db.query(DatabaseSchema.tableIncomes);
+        expect(incomes, isEmpty);
+      } finally {
+        await upgradedAppDb.checkpointAndClose();
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      }
+    },
+  );
 }

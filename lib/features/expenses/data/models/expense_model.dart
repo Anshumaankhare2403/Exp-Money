@@ -15,6 +15,7 @@ class ExpenseModel {
     required this.note,
     required this.createdAtMs,
     required this.updatedAtMs,
+    this.receiptPath,
     this.syncId,
     this.userId,
     this.syncStatus = AppConfig.syncStatusPending,
@@ -30,6 +31,7 @@ class ExpenseModel {
       amountCents: (row[DatabaseSchema.colAmountCents]! as num).toInt(),
       expenseDate: row[DatabaseSchema.colExpenseDate]! as String,
       note: row[DatabaseSchema.colNote] as String?,
+      receiptPath: row[DatabaseSchema.colReceiptPath] as String?,
       createdAtMs: (row[DatabaseSchema.colCreatedAtMs]! as num).toInt(),
       updatedAtMs: (row[DatabaseSchema.colUpdatedAtMs]! as num).toInt(),
       syncId: row[DatabaseSchema.colSyncId] as String?,
@@ -44,6 +46,7 @@ class ExpenseModel {
 
   factory ExpenseModel.fromEntity(Expense entity) {
     final trimmedNote = entity.note?.trim();
+    final trimmedReceipt = entity.receiptPath?.trim();
     return ExpenseModel(
       id: entity.id,
       monthKey: entity.monthKey,
@@ -52,6 +55,9 @@ class ExpenseModel {
       amountCents: entity.amountCents,
       expenseDate: entity.expenseDate,
       note: (trimmedNote == null || trimmedNote.isEmpty) ? null : trimmedNote,
+      receiptPath: (trimmedReceipt == null || trimmedReceipt.isEmpty)
+          ? null
+          : trimmedReceipt,
       createdAtMs: entity.createdAtMs,
       updatedAtMs: entity.updatedAtMs,
       syncId: entity.syncId,
@@ -68,6 +74,7 @@ class ExpenseModel {
   final int amountCents;
   final String expenseDate;
   final String? note;
+  final String? receiptPath;
   final int createdAtMs;
   final int updatedAtMs;
   final String? syncId;
@@ -83,6 +90,7 @@ class ExpenseModel {
       DatabaseSchema.colAmountCents: amountCents,
       DatabaseSchema.colExpenseDate: expenseDate,
       DatabaseSchema.colNote: note,
+      DatabaseSchema.colReceiptPath: receiptPath,
       DatabaseSchema.colCreatedAtMs: createdAtMs,
       DatabaseSchema.colUpdatedAtMs: updatedAtMs,
       DatabaseSchema.colSyncId: syncId,
@@ -100,6 +108,7 @@ class ExpenseModel {
       DatabaseSchema.colAmountCents: amountCents,
       DatabaseSchema.colExpenseDate: expenseDate,
       DatabaseSchema.colNote: note,
+      DatabaseSchema.colReceiptPath: receiptPath,
       DatabaseSchema.colUpdatedAtMs: updatedAtMs,
       DatabaseSchema.colUserId: userId,
       DatabaseSchema.colSyncStatus: syncStatus,
@@ -111,11 +120,12 @@ class ExpenseModel {
     return Expense(
       id: id,
       monthKey: monthKey,
-      category: ExpenseCategory.fromId(categoryId),
+      category: ExpenseCategory.tryFromId(categoryId) ?? ExpenseCategory.other,
       title: title,
       amountCents: amountCents,
       expenseDate: expenseDate,
       note: note,
+      receiptPath: receiptPath,
       createdAtMs: createdAtMs,
       updatedAtMs: updatedAtMs,
       syncId: syncId,

@@ -13,6 +13,10 @@ abstract interface class ExpenseLocalDataSource {
     String? userId,
   });
 
+  Future<List<ExpenseModel>> fetchByYear(String year, {String? userId});
+
+  Future<List<ExpenseModel>> fetchAll({String? userId});
+
   Future<Map<String, int>> sumByCategoryForMonth(
     String monthKey, {
     String? userId,
@@ -72,6 +76,59 @@ class ExpenseLocalDataSourceImpl implements ExpenseLocalDataSource {
   }
 
   @override
+  Future<List<ExpenseModel>> fetchByYear(String year, {String? userId}) async {
+    try {
+      final db = await _appDatabase.database;
+      final clauses = <String>[
+        '${DatabaseSchema.colMonthKey} LIKE ?',
+        '${DatabaseSchema.colIsDeleted} = 0',
+      ];
+      final args = <Object?>['$year-%'];
+      if (userId != null) {
+        clauses.add(
+          '(${DatabaseSchema.colUserId} = ? OR ${DatabaseSchema.colUserId} IS NULL)',
+        );
+        args.add(userId);
+      } else {
+        clauses.add('${DatabaseSchema.colUserId} IS NULL');
+      }
+
+      final rows = await db.query(
+        DatabaseSchema.tableExpenses,
+        where: clauses.join(' AND '),
+        whereArgs: args,
+        orderBy:
+            '${DatabaseSchema.colExpenseDate} DESC, ${DatabaseSchema.colCreatedAtMs} DESC',
+      );
+      return rows.map(ExpenseModel.fromRow).toList(growable: false);
+    } on DatabaseException catch (e) {
+      throw LocalDatabaseException('Failed to load yearly expenses', e);
+    }
+  }
+
+  @override
+  Future<List<ExpenseModel>> fetchAll({String? userId}) async {
+    try {
+      final db = await _appDatabase.database;
+      final userFilter = userId != null
+          ? '(${DatabaseSchema.colUserId} = ? OR ${DatabaseSchema.colUserId} IS NULL)'
+          : '${DatabaseSchema.colUserId} IS NULL';
+      final args = userId != null ? <Object?>[userId] : const <Object?>[];
+
+      final rows = await db.query(
+        DatabaseSchema.tableExpenses,
+        where: '${DatabaseSchema.colIsDeleted} = 0 AND $userFilter',
+        whereArgs: args,
+        orderBy:
+            '${DatabaseSchema.colExpenseDate} DESC, ${DatabaseSchema.colCreatedAtMs} DESC',
+      );
+      return rows.map(ExpenseModel.fromRow).toList(growable: false);
+    } on DatabaseException catch (e) {
+      throw LocalDatabaseException('Failed to load all expenses', e);
+    }
+  }
+
+  @override
   Future<Map<String, int>> sumByCategoryForMonth(
     String monthKey, {
     String? userId,
@@ -123,6 +180,7 @@ class ExpenseLocalDataSourceImpl implements ExpenseLocalDataSource {
         amountCents: model.amountCents,
         expenseDate: model.expenseDate,
         note: model.note,
+        receiptPath: model.receiptPath,
         createdAtMs: model.createdAtMs,
         updatedAtMs: model.updatedAtMs,
         syncId: syncId,
@@ -148,6 +206,7 @@ class ExpenseLocalDataSourceImpl implements ExpenseLocalDataSource {
         amountCents: prepared.amountCents,
         expenseDate: prepared.expenseDate,
         note: prepared.note,
+        receiptPath: prepared.receiptPath,
         createdAtMs: prepared.createdAtMs,
         updatedAtMs: prepared.updatedAtMs,
         syncId: syncId,
@@ -177,6 +236,7 @@ class ExpenseLocalDataSourceImpl implements ExpenseLocalDataSource {
         amountCents: model.amountCents,
         expenseDate: model.expenseDate,
         note: model.note,
+        receiptPath: model.receiptPath,
         createdAtMs: model.createdAtMs,
         updatedAtMs: model.updatedAtMs,
         syncId: model.syncId,

@@ -1,7 +1,7 @@
 name: exp_money
-description: Offline-first Android expense tracker built with Flutter, SQLite, Riverpod, Firebase Auth, and Cloud Firestore sync.
+description: Offline-first Android personal finance & expense tracker built with Flutter, SQLite, Riverpod, Firebase Auth, and Cloud Firestore sync.
 publish_to: 'none'
-version: 0.0.9+9
+version: 1.0.0+10
 
 environment:
   sdk: ^3.10.0

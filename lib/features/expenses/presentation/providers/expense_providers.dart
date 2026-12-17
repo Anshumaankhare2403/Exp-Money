@@ -4,6 +4,7 @@ import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
+import 'package:exp_money/features/expenses/data/datasources/receipt_storage_service.dart';
 import 'package:exp_money/features/expenses/data/repositories/expense_repository_impl.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
@@ -19,8 +20,16 @@ ExpenseLocalDataSource expenseLocalDataSource(Ref ref) {
 }
 
 @Riverpod(keepAlive: true)
+ReceiptStorageService receiptStorageService(Ref ref) {
+  return ReceiptStorageService();
+}
+
+@Riverpod(keepAlive: true)
 ExpenseRepository expenseRepository(Ref ref) {
-  return ExpenseRepositoryImpl(ref.watch(expenseLocalDataSourceProvider));
+  return ExpenseRepositoryImpl(
+    ref.watch(expenseLocalDataSourceProvider),
+    receiptStorageService: ref.watch(receiptStorageServiceProvider),
+  );
 }
 
 @riverpod
@@ -31,10 +40,28 @@ Future<List<Expense>> monthlyExpenses(Ref ref, String monthKey) {
       .getExpensesByMonth(monthKey, userId: userId);
 }
 
+@riverpod
+Future<List<Expense>> yearlyExpenses(Ref ref, String year) {
+  final userId = ref.watch(currentUserIdProvider);
+  return ref
+      .watch(expenseRepositoryProvider)
+      .getExpensesByYear(year, userId: userId);
+}
+
+@riverpod
+Future<List<Expense>> allExpenses(Ref ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  return ref.watch(expenseRepositoryProvider).getAllExpenses(userId: userId);
+}
+
 @Riverpod(keepAlive: true)
 class ExpenseActions extends _$ExpenseActions {
   @override
   FutureOr<void> build() => null;
+
+  Future<String?> pickAndSaveReceiptImage() {
+    return ref.read(expenseRepositoryProvider).pickAndSaveReceiptImage();
+  }
 
   Future<void> addExpense({
     required ExpenseCategory category,
@@ -42,6 +69,7 @@ class ExpenseActions extends _$ExpenseActions {
     required int amountCents,
     required String expenseDate,
     String? note,
+    String? receiptPath,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final monthKey = MonthKeyUtils.monthKeyFromExpenseDate(expenseDate);
@@ -53,6 +81,7 @@ class ExpenseActions extends _$ExpenseActions {
       amountCents: amountCents,
       expenseDate: expenseDate,
       note: note,
+      receiptPath: receiptPath,
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
       userId: userId,
@@ -62,7 +91,7 @@ class ExpenseActions extends _$ExpenseActions {
     if (!ref.mounted) {
       return;
     }
-    ref.invalidate(monthlyExpensesProvider(monthKey));
+    _invalidateExpenseQueries(monthKey);
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 
@@ -73,6 +102,8 @@ class ExpenseActions extends _$ExpenseActions {
     required int amountCents,
     required String expenseDate,
     String? note,
+    String? receiptPath,
+    bool clearReceiptPath = false,
   }) async {
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final newMonthKey = MonthKeyUtils.monthKeyFromExpenseDate(expenseDate);
@@ -85,17 +116,30 @@ class ExpenseActions extends _$ExpenseActions {
       expenseDate: expenseDate,
       note: note,
       clearNote: note == null || note.trim().isEmpty,
+      receiptPath: receiptPath,
+      clearReceiptPath: clearReceiptPath,
       updatedAtMs: nowMs,
       userId: userId,
     );
 
     await ref.read(expenseRepositoryProvider).updateExpense(updated);
+    if (clearReceiptPath && original.receiptPath != null) {
+      await ref
+          .read(expenseRepositoryProvider)
+          .deleteReceiptImage(original.receiptPath);
+    } else if (receiptPath != null &&
+        original.receiptPath != null &&
+        receiptPath != original.receiptPath) {
+      await ref
+          .read(expenseRepositoryProvider)
+          .deleteReceiptImage(original.receiptPath);
+    }
     if (!ref.mounted) {
       return;
     }
-    ref.invalidate(monthlyExpensesProvider(original.monthKey));
+    _invalidateExpenseQueries(original.monthKey);
     if (newMonthKey != original.monthKey) {
-      ref.invalidate(monthlyExpensesProvider(newMonthKey));
+      _invalidateExpenseQueries(newMonthKey);
     }
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
@@ -106,10 +150,23 @@ class ExpenseActions extends _$ExpenseActions {
       return;
     }
     await ref.read(expenseRepositoryProvider).deleteExpense(id);
+    if (expense.receiptPath != null) {
+      await ref
+          .read(expenseRepositoryProvider)
+          .deleteReceiptImage(expense.receiptPath);
+    }
     if (!ref.mounted) {
       return;
     }
-    ref.invalidate(monthlyExpensesProvider(expense.monthKey));
+    _invalidateExpenseQueries(expense.monthKey);
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
+  }
+
+  void _invalidateExpenseQueries(String monthKey) {
+    final year = monthKey.substring(0, 4);
+    ref
+      ..invalidate(monthlyExpensesProvider(monthKey))
+      ..invalidate(yearlyExpensesProvider(year))
+      ..invalidate(allExpensesProvider);
   }
 }

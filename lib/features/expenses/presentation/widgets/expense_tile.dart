@@ -1,7 +1,7 @@
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
+import 'package:exp_money/core/widgets/category_visuals.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
-import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:flutter/material.dart';
 
 class ExpenseTile extends StatelessWidget {
@@ -24,11 +24,9 @@ class ExpenseTile extends StatelessWidget {
       expense.category,
     );
 
-    final iconData = switch (expense.category) {
-      ExpenseCategory.fixed => Icons.home_work_rounded,
-      ExpenseCategory.fun => Icons.celebration_rounded,
-      ExpenseCategory.unexpected => Icons.bolt_rounded,
-    };
+    final iconData = CategoryVisuals.iconForExpenseCategory(expense.category);
+    final hasReceipt =
+        expense.receiptPath != null && expense.receiptPath!.isNotEmpty;
 
     return Card(
       child: InkWell(
@@ -48,13 +46,27 @@ class ExpenseTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      expense.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            expense.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (hasReceipt) ...<Widget>[
+                          const SizedBox(width: 6),
+                          Icon(
+                            Icons.receipt_long_rounded,
+                            size: 15,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(

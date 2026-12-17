@@ -6,6 +6,7 @@ import 'package:exp_money/features/auth/domain/entities/auth_user.dart';
 import 'package:exp_money/features/auth/domain/repositories/auth_repository.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:exp_money/features/income/presentation/providers/income_providers.dart';
 import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -126,7 +127,14 @@ class AuthController extends _$AuthController {
       }
       ref
         ..invalidate(monthlyExpensesProvider)
-        ..invalidate(monthlyBudgetCapsProvider);
+        ..invalidate(yearlyExpensesProvider)
+        ..invalidate(allExpensesProvider)
+        ..invalidate(monthlyBudgetCapsProvider)
+        ..invalidate(overallMonthlyCapProvider)
+        ..invalidate(monthlyIncomesProvider)
+        ..invalidate(yearlyIncomesProvider)
+        ..invalidate(allIncomesProvider)
+        ..invalidate(incomeSourcesProvider);
     });
     if (ref.mounted) {
       state = nextState;
@@ -138,7 +146,14 @@ class AuthController extends _$AuthController {
       await ref.read(syncRepositoryProvider).syncNow(userId);
       ref
         ..invalidate(monthlyExpensesProvider)
+        ..invalidate(yearlyExpensesProvider)
+        ..invalidate(allExpensesProvider)
         ..invalidate(monthlyBudgetCapsProvider)
+        ..invalidate(overallMonthlyCapProvider)
+        ..invalidate(monthlyIncomesProvider)
+        ..invalidate(yearlyIncomesProvider)
+        ..invalidate(allIncomesProvider)
+        ..invalidate(incomeSourcesProvider)
         ..invalidate(lastSyncTimeProvider(userId));
     } on Object {
       // Login remains valid even if device is temporarily offline; pending rows sync later.

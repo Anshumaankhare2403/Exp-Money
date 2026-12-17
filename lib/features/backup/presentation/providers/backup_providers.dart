@@ -5,6 +5,7 @@ import 'package:exp_money/features/backup/domain/entities/backup_operation_resul
 import 'package:exp_money/features/backup/domain/repositories/backup_repository.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
+import 'package:exp_money/features/income/presentation/providers/income_providers.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'backup_providers.g.dart';
@@ -46,9 +47,7 @@ class BackupController extends _$BackupController {
     }
     state = nextState;
     if (nextState.hasValue && nextState.value != null) {
-      ref
-        ..invalidate(monthlyExpensesProvider)
-        ..invalidate(monthlyBudgetCapsProvider);
+      _invalidateRestoredData();
     }
     return nextState.value;
   }
@@ -87,10 +86,21 @@ class BackupController extends _$BackupController {
     }
     state = nextState;
     if (nextState.hasValue && nextState.value != null) {
-      ref
-        ..invalidate(monthlyExpensesProvider)
-        ..invalidate(monthlyBudgetCapsProvider);
+      _invalidateRestoredData();
     }
     return nextState.value;
+  }
+
+  void _invalidateRestoredData() {
+    ref
+      ..invalidate(monthlyExpensesProvider)
+      ..invalidate(yearlyExpensesProvider)
+      ..invalidate(allExpensesProvider)
+      ..invalidate(monthlyBudgetCapsProvider)
+      ..invalidate(overallMonthlyCapProvider)
+      ..invalidate(monthlyIncomesProvider)
+      ..invalidate(yearlyIncomesProvider)
+      ..invalidate(allIncomesProvider)
+      ..invalidate(incomeSourcesProvider);
   }
 }

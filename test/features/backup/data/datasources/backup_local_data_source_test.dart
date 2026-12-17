@@ -11,6 +11,8 @@ import 'package:exp_money/features/budgets/data/datasources/budget_local_data_so
 import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
 import 'package:exp_money/features/expenses/data/models/expense_model.dart';
+import 'package:exp_money/features/income/data/datasources/income_local_data_source.dart';
+import 'package:exp_money/features/income/data/models/income_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/test_database_factory.dart';
@@ -171,6 +173,7 @@ void main() {
     () async {
       final expenseDs = ExpenseLocalDataSourceImpl(appDatabase);
       final budgetDs = BudgetLocalDataSourceImpl(appDatabase);
+      final incomeDs = IncomeLocalDataSourceImpl(appDatabase);
 
       await budgetDs.upsertCap(
         const BudgetCapModel(
@@ -192,6 +195,21 @@ void main() {
           amountCents: 85000,
           expenseDate: '2026-12-04',
           note: 'Monthly plan',
+          createdAtMs: 5000,
+          updatedAtMs: 5000,
+        ),
+      );
+      await incomeDs.insert(
+        const IncomeModel(
+          id: null,
+          monthKey: '2026-12',
+          categoryId: 'salary',
+          sourceId: null,
+          sourceName: 'Primary Salary',
+          title: 'Monthly Salary',
+          amountCents: 500000,
+          incomeDate: '2026-12-01',
+          note: null,
           createdAtMs: 5000,
           updatedAtMs: 5000,
         ),
@@ -226,7 +244,12 @@ void main() {
       final decoded = Excel.decodeBytes(excelBytes!);
       expect(
         decoded.tables.keys,
-        containsAll(<String>['Expenses', 'Monthly Summary']),
+        containsAll(<String>[
+          'Expenses',
+          'Monthly Summary',
+          'Income',
+          'Cashflow & Savings',
+        ]),
       );
 
       final expensesSheet = decoded.tables['Expenses']!;
@@ -245,7 +268,7 @@ void main() {
       );
 
       final summarySheet = decoded.tables['Monthly Summary']!;
-      expect(summarySheet.maxRows, 5);
+      expect(summarySheet.maxRows, 11);
       expect(
         (summarySheet.rows[1][1]!.value! as TextCellValue).value.toString(),
         'Fixed',
@@ -255,21 +278,35 @@ void main() {
         'Near cap',
       );
       expect(
-        (summarySheet.rows[4][1]!.value! as TextCellValue).value.toString(),
+        (summarySheet.rows[10][1]!.value! as TextCellValue).value.toString(),
         'TOTAL',
       );
       expect(
-        _readNumericCell(summarySheet.rows[4][2]!.value),
+        _readNumericCell(summarySheet.rows[10][2]!.value),
         850.0,
       );
       expect(
-        _readNumericCell(summarySheet.rows[4][3]!.value),
+        _readNumericCell(summarySheet.rows[10][3]!.value),
         1000.0,
       );
       expect(
-        _readNumericCell(summarySheet.rows[4][4]!.value),
+        _readNumericCell(summarySheet.rows[10][4]!.value),
         150.0,
       );
+
+      final incomeSheet = decoded.tables['Income']!;
+      expect(incomeSheet.maxRows, 2);
+      expect(
+        (incomeSheet.rows[1][5]!.value! as TextCellValue).value.toString(),
+        'Monthly Salary',
+      );
+      expect(_readNumericCell(incomeSheet.rows[1][6]!.value), 5000.0);
+
+      final cashflowSheet = decoded.tables['Cashflow & Savings']!;
+      expect(cashflowSheet.maxRows, 2);
+      expect(_readNumericCell(cashflowSheet.rows[1][1]!.value), 5000.0);
+      expect(_readNumericCell(cashflowSheet.rows[1][2]!.value), 850.0);
+      expect(_readNumericCell(cashflowSheet.rows[1][3]!.value), 4150.0);
     },
   );
 }

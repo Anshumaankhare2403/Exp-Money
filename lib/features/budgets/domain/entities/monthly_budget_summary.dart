@@ -1,3 +1,4 @@
+import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_alert_level.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 
@@ -26,7 +27,7 @@ class CategoryBudgetSummary {
   final BudgetAlertLevel alertLevel;
 }
 
-/// Real-time client-side summary across all categories for a month.
+/// Real-time client-side summary across all categories and overall budget for a month.
 class MonthlyBudgetSummary {
   const MonthlyBudgetSummary({
     required this.monthKey,
@@ -34,6 +35,11 @@ class MonthlyBudgetSummary {
     required this.totalBudgetCapCents,
     required this.totalExpenditureCents,
     required this.remainingBalanceCents,
+    this.overallMonthlyCapCents = 0,
+    this.overallWarningThresholdBps = AppConfig.defaultWarningThresholdBps,
+    this.plannedCategoryTotalCents = 0,
+    this.overallAlertLevel = BudgetAlertLevel.unset,
+    this.overallUtilizationBps = 0,
   });
 
   final String monthKey;
@@ -43,11 +49,23 @@ class MonthlyBudgetSummary {
 
   /// Derived as [totalBudgetCapCents] - [totalExpenditureCents].
   final int remainingBalanceCents;
+  final int overallMonthlyCapCents;
+  final int overallWarningThresholdBps;
+  final int plannedCategoryTotalCents;
+  final BudgetAlertLevel overallAlertLevel;
+  final int overallUtilizationBps;
 
-  bool get hasAnyAlert => categorySummaries.values.any(
-    (summary) =>
-        summary.alertLevel == BudgetAlertLevel.warning ||
-        summary.alertLevel == BudgetAlertLevel.reached ||
-        summary.alertLevel == BudgetAlertLevel.exceeded,
-  );
+  bool get hasOverallAlert =>
+      overallAlertLevel == BudgetAlertLevel.warning ||
+      overallAlertLevel == BudgetAlertLevel.reached ||
+      overallAlertLevel == BudgetAlertLevel.exceeded;
+
+  bool get hasAnyAlert =>
+      hasOverallAlert ||
+      categorySummaries.values.any(
+        (summary) =>
+            summary.alertLevel == BudgetAlertLevel.warning ||
+            summary.alertLevel == BudgetAlertLevel.reached ||
+            summary.alertLevel == BudgetAlertLevel.exceeded,
+      );
 }

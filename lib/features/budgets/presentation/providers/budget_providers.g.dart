@@ -232,6 +232,83 @@ final class MonthlyBudgetCapsFamily extends $Family
   String toString() => r'monthlyBudgetCapsProvider';
 }
 
+@ProviderFor(overallMonthlyCap)
+final overallMonthlyCapProvider = OverallMonthlyCapFamily._();
+
+final class OverallMonthlyCapProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<OverallMonthlyBudgetCap?>,
+          OverallMonthlyBudgetCap?,
+          FutureOr<OverallMonthlyBudgetCap?>
+        >
+    with
+        $FutureModifier<OverallMonthlyBudgetCap?>,
+        $FutureProvider<OverallMonthlyBudgetCap?> {
+  OverallMonthlyCapProvider._({
+    required OverallMonthlyCapFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'overallMonthlyCapProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$overallMonthlyCapHash();
+
+  @override
+  String toString() {
+    return r'overallMonthlyCapProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<OverallMonthlyBudgetCap?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<OverallMonthlyBudgetCap?> create(Ref ref) {
+    final argument = this.argument as String;
+    return overallMonthlyCap(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is OverallMonthlyCapProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$overallMonthlyCapHash() => r'55ec07bff0da5322fa2d721555fba9b4d9fb7427';
+
+final class OverallMonthlyCapFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<OverallMonthlyBudgetCap?>, String> {
+  OverallMonthlyCapFamily._()
+    : super(
+        retry: null,
+        name: r'overallMonthlyCapProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  OverallMonthlyCapProvider call(String monthKey) =>
+      OverallMonthlyCapProvider._(argument: monthKey, from: this);
+
+  @override
+  String toString() => r'overallMonthlyCapProvider';
+}
+
 @ProviderFor(monthlyBudgetSummary)
 final monthlyBudgetSummaryProvider = MonthlyBudgetSummaryFamily._();
 
@@ -290,7 +367,7 @@ final class MonthlyBudgetSummaryProvider
 }
 
 String _$monthlyBudgetSummaryHash() =>
-    r'663a47c69eaa08dcaa61868464471537eaf27346';
+    r'fdbb156365428d65fb114e32e9d24db43f2c5500';
 
 final class MonthlyBudgetSummaryFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<MonthlyBudgetSummary>, String> {
@@ -334,7 +411,7 @@ final class BudgetCapActionsProvider
   BudgetCapActions create() => BudgetCapActions();
 }
 
-String _$budgetCapActionsHash() => r'b08c277458fe201e0f937880c7e073ecb89f85bd';
+String _$budgetCapActionsHash() => r'fcf44cce12117a64ea2df3021faa41639836768d';
 
 abstract class _$BudgetCapActions extends $AsyncNotifier<void> {
   FutureOr<void> build();

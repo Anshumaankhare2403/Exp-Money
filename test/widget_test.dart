@@ -11,6 +11,7 @@ import 'package:exp_money/features/backup/domain/repositories/backup_repository.
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:exp_money/features/backup/presentation/screens/backup_restore_screen.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
+import 'package:exp_money/features/budgets/domain/entities/overall_monthly_budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/repositories/budget_repository.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
@@ -18,6 +19,11 @@ import 'package:exp_money/features/expenses/domain/entities/expense_category.dar
 import 'package:exp_money/features/expenses/domain/repositories/expense_repository.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
 import 'package:exp_money/features/expenses/presentation/screens/dashboard_screen.dart';
+import 'package:exp_money/features/income/domain/entities/income.dart';
+import 'package:exp_money/features/income/domain/entities/income_category.dart';
+import 'package:exp_money/features/income/domain/entities/income_source.dart';
+import 'package:exp_money/features/income/domain/repositories/income_repository.dart';
+import 'package:exp_money/features/income/presentation/providers/income_providers.dart';
 import 'package:exp_money/features/sync/domain/entities/sync_summary.dart';
 import 'package:exp_money/features/sync/domain/repositories/sync_repository.dart';
 import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
@@ -29,6 +35,8 @@ import 'package:mocktail/mocktail.dart';
 class _MockExpenseRepository extends Mock implements ExpenseRepository {}
 
 class _MockBudgetRepository extends Mock implements BudgetRepository {}
+
+class _MockIncomeRepository extends Mock implements IncomeRepository {}
 
 class _MockBackupRepository extends Mock implements BackupRepository {}
 
@@ -63,6 +71,7 @@ void main() {
 
   late _MockExpenseRepository expenseRepository;
   late _MockBudgetRepository budgetRepository;
+  late _MockIncomeRepository incomeRepository;
   late _MockBackupRepository backupRepository;
   late _MockAuthRepository authRepository;
   late _MockSyncRepository syncRepository;
@@ -74,9 +83,37 @@ void main() {
     displayName: 'Alice',
   );
 
+  const sampleExpenses = <Expense>[
+    Expense(
+      id: 1,
+      monthKey: '2026-12',
+      category: ExpenseCategory.fixed,
+      title: 'Rent',
+      amountCents: 900000,
+      expenseDate: '2026-12-01',
+      createdAtMs: 1000,
+      updatedAtMs: 1000,
+    ),
+  ];
+
+  const sampleIncomes = <Income>[
+    Income(
+      id: 1,
+      monthKey: '2026-12',
+      category: IncomeCategory.salary,
+      sourceName: 'Primary Salary',
+      title: 'December Salary',
+      amountCents: 2500000,
+      incomeDate: '2026-12-01',
+      createdAtMs: 900,
+      updatedAtMs: 900,
+    ),
+  ];
+
   setUp(() {
     expenseRepository = _MockExpenseRepository();
     budgetRepository = _MockBudgetRepository();
+    incomeRepository = _MockIncomeRepository();
     backupRepository = _MockBackupRepository();
     authRepository = _MockAuthRepository();
     syncRepository = _MockSyncRepository();
@@ -93,17 +130,43 @@ void main() {
         '2026-12',
         userId: any(named: 'userId'),
       ),
+    ).thenAnswer((_) async => sampleExpenses);
+    when(
+      () => expenseRepository.getExpensesByYear(
+        any(),
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((_) async => sampleExpenses);
+    when(
+      () => expenseRepository.getAllExpenses(userId: any(named: 'userId')),
+    ).thenAnswer((_) async => sampleExpenses);
+
+    when(
+      () => incomeRepository.getIncomesByMonth(
+        '2026-12',
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((_) async => sampleIncomes);
+    when(
+      () => incomeRepository.getIncomesByYear(
+        any(),
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((_) async => sampleIncomes);
+    when(
+      () => incomeRepository.getAllIncomes(userId: any(named: 'userId')),
+    ).thenAnswer((_) async => sampleIncomes);
+    when(
+      () => incomeRepository.getIncomeSources(userId: any(named: 'userId')),
     ).thenAnswer(
-      (_) async => const <Expense>[
-        Expense(
+      (_) async => const <IncomeSource>[
+        IncomeSource(
           id: 1,
-          monthKey: '2026-12',
-          category: ExpenseCategory.fixed,
-          title: 'Rent',
-          amountCents: 900000,
-          expenseDate: '2026-12-01',
-          createdAtMs: 1000,
-          updatedAtMs: 1000,
+          name: 'Primary Salary',
+          category: IncomeCategory.salary,
+          isSystem: true,
+          createdAtMs: 500,
+          updatedAtMs: 500,
         ),
       ],
     );
@@ -125,6 +188,12 @@ void main() {
         ),
       },
     );
+    when(
+      () => budgetRepository.getOverallMonthlyCap(
+        '2026-12',
+        userId: any(named: 'userId'),
+      ),
+    ).thenAnswer((_) async => null);
   });
 
   testWidgets(
@@ -136,6 +205,7 @@ void main() {
             authRepositoryProvider.overrideWithValue(authRepository),
             expenseRepositoryProvider.overrideWithValue(expenseRepository),
             budgetRepositoryProvider.overrideWithValue(budgetRepository),
+            incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
           ],
           child: const ExpMoneyApp(
@@ -166,9 +236,10 @@ void main() {
 
       expect(find.text('EXP Money'), findsOneWidget);
       expect(find.text('December 2026'), findsOneWidget);
-      expect(find.text('Monthly Expenditure'), findsOneWidget);
-      expect(find.text('Approaching budget cap'), findsOneWidget);
-      expect(find.text('Near cap (90%)'), findsOneWidget);
+      expect(find.text('Total Account Balance'), findsOneWidget);
+      expect(find.text('Monthly Income'), findsOneWidget);
+      expect(find.text('Monthly Expenses'), findsOneWidget);
+      expect(find.text('Monthly Savings'), findsOneWidget);
 
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
@@ -181,22 +252,45 @@ void main() {
       expect(darkTheme.scaffoldBackgroundColor, Colors.black);
       expect(darkTheme.colorScheme.surface, Colors.black);
 
+      final dashboardScrollable = find
+          .descendant(
+            of: find.byType(DashboardScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      await tester.scrollUntilVisible(
+        find.text('Approaching budget cap'),
+        200,
+        scrollable: dashboardScrollable,
+      );
+      expect(find.text('Approaching budget cap'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Near cap (90%)'),
+        200,
+        scrollable: dashboardScrollable,
+      );
+      expect(find.text('Near cap (90%)'), findsOneWidget);
+
       await tester.scrollUntilVisible(
         find.text('Rent'),
         200,
-        scrollable: find
-            .descendant(
-              of: find.byType(DashboardScreen),
-              matching: find.byType(Scrollable),
-            )
-            .first,
+        scrollable: dashboardScrollable,
       );
       expect(find.text('Rent'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('December Salary'),
+        200,
+        scrollable: dashboardScrollable,
+      );
+      expect(find.text('December Salary'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'supports signed-in sync, DB restore confirmation, and Excel export',
+    'supports signed-in sync, Activity search, Analytics charts, DB restore confirmation, and Excel export',
     (tester) async {
       when(() => authRepository.isFirebaseConfigured).thenReturn(true);
       when(() => authRepository.authStateChanges()).thenAnswer(
@@ -221,7 +315,7 @@ void main() {
       when(() => backupRepository.exportExpensesExcel()).thenAnswer(
         (_) async => const BackupOperationResult(
           format: BackupFormat.excel,
-          recordsProcessed: 1,
+          recordsProcessed: 2,
           savedFileName: 'exp_money_expenses.xlsx',
         ),
       );
@@ -233,6 +327,7 @@ void main() {
             syncRepositoryProvider.overrideWithValue(syncRepository),
             expenseRepositoryProvider.overrideWithValue(expenseRepository),
             budgetRepositoryProvider.overrideWithValue(budgetRepository),
+            incomeRepositoryProvider.overrideWithValue(incomeRepository),
             backupRepositoryProvider.overrideWithValue(backupRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
           ],
@@ -248,6 +343,22 @@ void main() {
 
       expect(find.text('alice@expmoney.app'), findsOneWidget);
 
+      // Explore Activity tab search
+      await tester.tap(find.text('Activity'));
+      await tester.pumpAndSettle();
+      expect(find.text('Activity & Search'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'Rent');
+      await tester.pumpAndSettle();
+      expect(find.text('Rent'), findsWidgets);
+      expect(find.text('December Salary'), findsNothing);
+
+      // Explore Analytics tab
+      await tester.tap(find.text('Analytics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Analytics & Reports'), findsOneWidget);
+      expect(find.text('Income vs. Expenses (2026)'), findsWidgets);
+
+      // Explore Backup tab
       await tester.tap(find.text('Backup'));
       await tester.pumpAndSettle();
 
@@ -298,6 +409,23 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 30));
         return invocation.positionalArguments.first as BudgetCap;
       });
+      when(
+        () => budgetRepository.upsertOverallMonthlyCap(
+          monthKey: any(named: 'monthKey'),
+          capCents: any(named: 'capCents'),
+          warningThresholdBps: any(named: 'warningThresholdBps'),
+          userId: any(named: 'userId'),
+        ),
+      ).thenAnswer(
+        (invocation) async => OverallMonthlyBudgetCap(
+          monthKey: invocation.namedArguments[#monthKey] as String,
+          capCents: invocation.namedArguments[#capCents] as int,
+          warningThresholdBps:
+              invocation.namedArguments[#warningThresholdBps] as int,
+          createdAtMs: 1000,
+          updatedAtMs: 1000,
+        ),
+      );
       when(() => authRepository.signOut()).thenAnswer((_) async {});
 
       await tester.pumpWidget(
@@ -307,6 +435,7 @@ void main() {
             syncRepositoryProvider.overrideWithValue(syncRepository),
             expenseRepositoryProvider.overrideWithValue(expenseRepository),
             budgetRepositoryProvider.overrideWithValue(budgetRepository),
+            incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
           ],
           child: const ExpMoneyApp(splashDuration: Duration.zero),
@@ -354,8 +483,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Monthly Budgets'), findsOneWidget);
 
+      // Edit Overall cap asynchronously.
+      await tester.tap(find.text('Set Overall'));
+      await tester.pumpAndSettle();
+      expect(find.text('Overall Monthly Budget'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '25000');
+      await tester.tap(find.text('Save'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+      verify(
+        () => budgetRepository.upsertOverallMonthlyCap(
+          monthKey: '2026-12',
+          capCents: 2500000,
+        ),
+      ).called(1);
+      expect(find.text('Overall monthly budget updated.'), findsOneWidget);
+
       // Edit Fixed cap asynchronously (exercises keepAlive BudgetCapActions + dialog state).
-      await tester.tap(find.text('Fixed'));
+      await tester.tap(find.text('Fixed').first);
       await tester.pumpAndSettle();
       expect(find.text('Fixed Budget Cap'), findsOneWidget);
 

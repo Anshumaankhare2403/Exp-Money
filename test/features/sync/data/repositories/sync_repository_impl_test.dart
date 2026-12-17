@@ -4,6 +4,9 @@ import 'package:exp_money/features/budgets/data/datasources/budget_local_data_so
 import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
 import 'package:exp_money/features/expenses/data/models/expense_model.dart';
+import 'package:exp_money/features/income/data/datasources/income_local_data_source.dart';
+import 'package:exp_money/features/income/data/models/income_model.dart';
+import 'package:exp_money/features/income/data/models/income_source_model.dart';
 import 'package:exp_money/features/sync/data/datasources/sync_local_data_source.dart';
 import 'package:exp_money/features/sync/data/datasources/sync_remote_data_source.dart';
 import 'package:exp_money/features/sync/data/repositories/sync_repository_impl.dart';
@@ -18,6 +21,7 @@ void main() {
   late AppDatabase appDatabase;
   late ExpenseLocalDataSourceImpl expenseDs;
   late BudgetLocalDataSourceImpl budgetDs;
+  late IncomeLocalDataSourceImpl incomeDs;
   late SyncLocalDataSourceImpl syncLocalDs;
   late _MockSyncRemoteDataSource remoteDs;
   late SyncRepositoryImpl syncRepo;
@@ -26,6 +30,7 @@ void main() {
     appDatabase = createInMemoryTestDatabase(nowMillisProvider: () => 1000);
     expenseDs = ExpenseLocalDataSourceImpl(appDatabase);
     budgetDs = BudgetLocalDataSourceImpl(appDatabase);
+    incomeDs = IncomeLocalDataSourceImpl(appDatabase);
     syncLocalDs = SyncLocalDataSourceImpl(appDatabase);
     remoteDs = _MockSyncRemoteDataSource();
     syncRepo = SyncRepositoryImpl(
@@ -42,7 +47,7 @@ void main() {
   test(
     'claims unowned records, pushes pending changes, and merges LWW from cloud',
     () async {
-      // 1. Offline unowned expense & budget created before sign-in
+      // 1. Offline unowned expense, budget, income source & income created before sign-in
       final localCreated = await expenseDs.insert(
         const ExpenseModel(
           id: null,
@@ -67,9 +72,38 @@ void main() {
           updatedAtMs: 5000,
         ),
       );
+      await incomeDs.insertSource(
+        const IncomeSourceModel(
+          id: null,
+          name: 'Local Employer',
+          categoryId: 'salary',
+          createdAtMs: 5000,
+          updatedAtMs: 5000,
+        ),
+      );
+      await incomeDs.insert(
+        const IncomeModel(
+          id: null,
+          monthKey: '2026-12',
+          categoryId: 'salary',
+          sourceId: null,
+          sourceName: 'Local Employer',
+          title: 'December Salary',
+          amountCents: 500000,
+          incomeDate: '2026-12-01',
+          note: null,
+          createdAtMs: 5000,
+          updatedAtMs: 5000,
+        ),
+      );
 
       when(() => remoteDs.pushBudgets(any(), any())).thenAnswer((_) async {});
       when(() => remoteDs.pushExpenses(any(), any())).thenAnswer((_) async {});
+      when(() => remoteDs.pushIncomes(any(), any())).thenAnswer((_) async {});
+      when(
+        () => remoteDs.pushIncomeSources(any(), any()),
+      ).thenAnswer((_) async {});
+
       when(() => remoteDs.pullAllBudgets('uid_1')).thenAnswer(
         (_) async => const <BudgetCapModel>[
           BudgetCapModel(
@@ -120,12 +154,53 @@ void main() {
           ),
         ],
       );
+      when(() => remoteDs.pullAllIncomeSources('uid_1')).thenAnswer(
+        (_) async => const <IncomeSourceModel>[
+          IncomeSourceModel(
+            id: null,
+            name: 'Remote Consulting',
+            categoryId: 'freelance',
+            createdAtMs: 6500,
+            updatedAtMs: 6500,
+            syncId: 'remote-source-1',
+            userId: 'uid_1',
+            syncStatus: AppConfig.syncStatusSynced,
+          ),
+        ],
+      );
+      when(() => remoteDs.pullAllIncomes('uid_1')).thenAnswer(
+        (_) async => const <IncomeModel>[
+          IncomeModel(
+            id: null,
+            monthKey: '2026-12',
+            categoryId: 'freelance',
+            sourceId: null,
+            sourceName: 'Remote Consulting',
+            title: 'Cloud Consulting Bonus',
+            amountCents: 150000,
+            incomeDate: '2026-12-09',
+            note: null,
+            createdAtMs: 7000,
+            updatedAtMs: 7000,
+            syncId: 'remote-income-1',
+            userId: 'uid_1',
+            syncStatus: AppConfig.syncStatusSynced,
+          ),
+        ],
+      );
 
       final summary = await syncRepo.syncNow('uid_1');
       expect(summary.pushedExpenses, 1);
       expect(summary.pushedBudgets, 1);
+      expect(summary.pushedIncomes, 1);
       expect(summary.pulledExpenses, 1);
       expect(summary.pulledBudgets, 1);
+      expect(summary.pulledIncomes, 1);
+      verify(() => remoteDs.pushIncomeSources('uid_1', any())).called(1);
+      verify(() => remoteDs.pullAllIncomeSources('uid_1')).called(1);
+
+      final sources = await incomeDs.fetchSources(userId: 'uid_1');
+      expect(sources.any((s) => s.name == 'Remote Consulting'), isTrue);
       expect(
         await syncRepo.getLastSyncTime('uid_1'),
         DateTime.fromMillisecondsSinceEpoch(9000),
@@ -145,12 +220,23 @@ void main() {
         'Cloud Dinner',
       );
 
+      final syncedIncomes = await incomeDs.fetchByMonth(
+        '2026-12',
+        userId: 'uid_1',
+      );
+      expect(syncedIncomes.length, 2);
+      expect(
+        syncedIncomes.firstWhere((i) => i.syncId == 'remote-income-1').title,
+        'Cloud Consulting Bonus',
+      );
+
       final caps = await budgetDs.fetchCapsForMonth('2026-12', userId: 'uid_1');
       expect(caps.length, 2);
 
       // Signing out clears synced cache for uid_1 without dropping un-synced pending rows
       await syncRepo.clearSyncedUserData('uid_1');
       expect(await expenseDs.fetchByMonth('2026-12', userId: 'uid_1'), isEmpty);
+      expect(await incomeDs.fetchByMonth('2026-12', userId: 'uid_1'), isEmpty);
     },
   );
 }

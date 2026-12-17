@@ -7,6 +7,8 @@ abstract final class DatabaseSchema {
   static const String tableMonths = 'months';
   static const String tableBudgets = 'budgets';
   static const String tableExpenses = 'expenses';
+  static const String tableIncomes = 'incomes';
+  static const String tableIncomeSources = 'income_sources';
   static const String tableAppSettings = 'app_settings';
 
   // Common Columns
@@ -38,6 +40,12 @@ abstract final class DatabaseSchema {
   static const String colAmountCents = 'amount_cents';
   static const String colExpenseDate = 'expense_date';
   static const String colNote = 'note';
+  static const String colReceiptPath = 'receipt_path';
+
+  // Income & Sources Columns
+  static const String colSourceId = 'source_id';
+  static const String colSourceName = 'source_name';
+  static const String colIncomeDate = 'income_date';
 
   // App Settings Columns
   static const String colSettingKey = 'setting_key';
@@ -179,6 +187,69 @@ abstract final class DatabaseSchema {
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_expenses_sync_id ON $tableExpenses ($colSyncId)';
   static const String createIndexExpensesSyncPending =
       'CREATE INDEX IF NOT EXISTS idx_expenses_sync_pending ON $tableExpenses ($colSyncStatus, $colUserId)';
+
+  // v4 Financial Overview, Income Management & Receipt Attachments
+  static const String alterExpensesAddReceiptPath =
+      'ALTER TABLE $tableExpenses ADD COLUMN $colReceiptPath TEXT';
+
+  static const String createIncomeSourcesTable =
+      '''
+    CREATE TABLE IF NOT EXISTS $tableIncomeSources (
+      $colId INTEGER PRIMARY KEY AUTOINCREMENT,
+      $colCategoryName TEXT NOT NULL,
+      $colCategoryId TEXT NOT NULL,
+      $colIsSystem INTEGER NOT NULL DEFAULT 0 CHECK ($colIsSystem IN (0, 1)),
+      $colIsActive INTEGER NOT NULL DEFAULT 1 CHECK ($colIsActive IN (0, 1)),
+      $colCreatedAtMs INTEGER NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL,
+      $colSyncId TEXT,
+      $colUserId TEXT,
+      $colSyncStatus TEXT NOT NULL DEFAULT '${AppConfig.syncStatusPending}',
+      $colIsDeleted INTEGER NOT NULL DEFAULT 0 CHECK ($colIsDeleted IN (0, 1))
+    )
+  ''';
+
+  static const String createIndexIncomeSourcesSyncId =
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_income_sources_sync_id ON $tableIncomeSources ($colSyncId)';
+
+  static const String createIncomesTable =
+      '''
+    CREATE TABLE IF NOT EXISTS $tableIncomes (
+      $colId INTEGER PRIMARY KEY AUTOINCREMENT,
+      $colMonthKey TEXT NOT NULL,
+      $colCategoryId TEXT NOT NULL,
+      $colSourceId INTEGER,
+      $colSourceName TEXT NOT NULL,
+      $colTitle TEXT NOT NULL CHECK (length(trim($colTitle)) > 0),
+      $colAmountCents INTEGER NOT NULL CHECK ($colAmountCents > 0),
+      $colIncomeDate TEXT NOT NULL
+        CHECK ($colIncomeDate GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+      $colNote TEXT,
+      $colCreatedAtMs INTEGER NOT NULL,
+      $colUpdatedAtMs INTEGER NOT NULL,
+      $colSyncId TEXT,
+      $colUserId TEXT,
+      $colSyncStatus TEXT NOT NULL DEFAULT '${AppConfig.syncStatusPending}',
+      $colIsDeleted INTEGER NOT NULL DEFAULT 0 CHECK ($colIsDeleted IN (0, 1)),
+      FOREIGN KEY ($colMonthKey)
+        REFERENCES $tableMonths ($colMonthKey)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+      FOREIGN KEY ($colSourceId)
+        REFERENCES $tableIncomeSources ($colId)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+    )
+  ''';
+
+  static const String createIndexIncomesMonthDate =
+      'CREATE INDEX IF NOT EXISTS idx_incomes_month_date ON $tableIncomes ($colMonthKey, $colIncomeDate DESC, $colCreatedAtMs DESC)';
+
+  static const String createIndexIncomesSyncId =
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_incomes_sync_id ON $tableIncomes ($colSyncId)';
+
+  static const String createIndexIncomesSyncPending =
+      'CREATE INDEX IF NOT EXISTS idx_incomes_sync_pending ON $tableIncomes ($colSyncStatus, $colUserId)';
 
   static const List<String> allV1DdlStatements = <String>[
     createCategoriesTable,

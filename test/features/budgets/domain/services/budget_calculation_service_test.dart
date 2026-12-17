@@ -83,4 +83,32 @@ void main() {
     );
     expect(summary.remainingBalanceCents, -2500);
   });
+
+  test(
+    'evaluates explicit overall monthly cap alerts independently of category caps',
+    () {
+      final summary = service.calculate(
+        monthKey: '2026-12',
+        spentByCategoryCents: const <ExpenseCategory, int>{
+          ExpenseCategory.food: 7000,
+          ExpenseCategory.travel: 2000,
+        },
+        capsByCategory: <ExpenseCategory, BudgetCap>{
+          ExpenseCategory.food: makeCap(ExpenseCategory.food, 8000),
+          ExpenseCategory.travel: makeCap(ExpenseCategory.travel, 5000),
+        },
+        overallCapCents: 10000,
+      );
+
+      expect(summary.plannedCategoryTotalCents, 13000);
+      expect(summary.overallMonthlyCapCents, 10000);
+      expect(summary.totalBudgetCapCents, 10000);
+      expect(summary.totalExpenditureCents, 9000);
+      expect(summary.remainingBalanceCents, 1000);
+      expect(summary.overallUtilizationBps, 9000);
+      expect(summary.overallAlertLevel, BudgetAlertLevel.warning);
+      expect(summary.hasOverallAlert, isTrue);
+      expect(summary.hasAnyAlert, isTrue);
+    },
+  );
 }

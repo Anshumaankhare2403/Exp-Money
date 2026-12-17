@@ -8,6 +8,7 @@ import 'package:exp_money/features/budgets/data/datasources/budget_local_data_so
 import 'package:exp_money/features/budgets/data/repositories/budget_repository_impl.dart';
 import 'package:exp_money/features/budgets/domain/entities/budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/entities/monthly_budget_summary.dart';
+import 'package:exp_money/features/budgets/domain/entities/overall_monthly_budget_cap.dart';
 import 'package:exp_money/features/budgets/domain/repositories/budget_repository.dart';
 import 'package:exp_money/features/budgets/domain/services/budget_calculation_service.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
@@ -44,12 +45,26 @@ Future<Map<ExpenseCategory, BudgetCap>> monthlyBudgetCaps(
 }
 
 @riverpod
+Future<OverallMonthlyBudgetCap?> overallMonthlyCap(
+  Ref ref,
+  String monthKey,
+) {
+  final userId = ref.watch(currentUserIdProvider);
+  return ref
+      .watch(budgetRepositoryProvider)
+      .getOverallMonthlyCap(monthKey, userId: userId);
+}
+
+@riverpod
 Future<MonthlyBudgetSummary> monthlyBudgetSummary(
   Ref ref,
   String monthKey,
 ) async {
   final expenses = await ref.watch(monthlyExpensesProvider(monthKey).future);
   final caps = await ref.watch(monthlyBudgetCapsProvider(monthKey).future);
+  final overallCap = await ref.watch(
+    overallMonthlyCapProvider(monthKey).future,
+  );
   final calculator = ref.watch(budgetCalculationServiceProvider);
 
   final spentByCategory = <ExpenseCategory, int>{
@@ -64,6 +79,9 @@ Future<MonthlyBudgetSummary> monthlyBudgetSummary(
     monthKey: monthKey,
     spentByCategoryCents: spentByCategory,
     capsByCategory: caps,
+    overallCapCents: overallCap?.capCents ?? 0,
+    overallWarningThresholdBps:
+        overallCap?.warningThresholdBps ?? AppConfig.defaultWarningThresholdBps,
   );
 }
 
@@ -97,6 +115,27 @@ class BudgetCapActions extends _$BudgetCapActions {
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 
+  Future<void> saveOverallCap({
+    required String monthKey,
+    required int capCents,
+    int warningThresholdBps = AppConfig.defaultWarningThresholdBps,
+  }) async {
+    final userId = ref.read(currentUserIdProvider);
+    await ref
+        .read(budgetRepositoryProvider)
+        .upsertOverallMonthlyCap(
+          monthKey: monthKey,
+          capCents: capCents,
+          warningThresholdBps: warningThresholdBps,
+          userId: userId,
+        );
+    if (!ref.mounted) {
+      return;
+    }
+    ref.invalidate(overallMonthlyCapProvider(monthKey));
+    unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
+  }
+
   Future<void> copyFromPreviousMonth(String targetMonthKey) async {
     final previousMonth = MonthKeyUtils.shiftMonth(targetMonthKey, -1);
     final userId = ref.read(currentUserIdProvider);
@@ -110,7 +149,9 @@ class BudgetCapActions extends _$BudgetCapActions {
     if (!ref.mounted) {
       return;
     }
-    ref.invalidate(monthlyBudgetCapsProvider(targetMonthKey));
+    ref
+      ..invalidate(monthlyBudgetCapsProvider(targetMonthKey))
+      ..invalidate(overallMonthlyCapProvider(targetMonthKey));
     unawaited(ref.read(syncControllerProvider.notifier).syncSilently());
   }
 }

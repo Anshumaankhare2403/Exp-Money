@@ -12,6 +12,7 @@ abstract final class DatabaseMigrations {
     await createV1(db, nowMs);
     await _migrateToV2(db);
     await _migrateToV3(db);
+    await _migrateToV4(db, nowMs);
   }
 
   /// Initial schema v1 creation (kept immutable for sequential migrations).
@@ -44,6 +45,8 @@ abstract final class DatabaseMigrations {
           await _migrateToV2(txn);
         case 3:
           await _migrateToV3(txn);
+        case 4:
+          await _migrateToV4(txn, nowMs);
         default:
           throw StateError(
             'Unsupported database migration target version: $targetVersion',
@@ -93,6 +96,119 @@ abstract final class DatabaseMigrations {
 
     await db.execute(DatabaseSchema.createIndexExpensesSyncId);
     await db.execute(DatabaseSchema.createIndexExpensesSyncPending);
+  }
+
+  static Future<void> _migrateToV4(DatabaseExecutor db, int nowMs) async {
+    await db.execute(DatabaseSchema.alterExpensesAddReceiptPath);
+
+    const v4Categories =
+        <({String id, String name, int sortOrder, int isActive})>[
+          (
+            id: AppConfig.categoryFoodId,
+            name: 'Food',
+            sortOrder: 4,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.categoryTravelId,
+            name: 'Travel',
+            sortOrder: 5,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.categoryShoppingId,
+            name: 'Shopping',
+            sortOrder: 6,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.categoryBillsId,
+            name: 'Bills',
+            sortOrder: 7,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.categoryEducationId,
+            name: 'Education',
+            sortOrder: 8,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.categoryOtherId,
+            name: 'Other',
+            sortOrder: 9,
+            isActive: 1,
+          ),
+          (
+            id: AppConfig.budgetOverallCategoryId,
+            name: 'Monthly Overall',
+            sortOrder: 0,
+            isActive: 0,
+          ),
+        ];
+
+    for (final cat in v4Categories) {
+      await db.insert(
+        DatabaseSchema.tableCategories,
+        <String, Object?>{
+          DatabaseSchema.colId: cat.id,
+          DatabaseSchema.colCategoryName: cat.name,
+          DatabaseSchema.colSortOrder: cat.sortOrder,
+          DatabaseSchema.colIsSystem: 1,
+          DatabaseSchema.colIsActive: cat.isActive,
+          DatabaseSchema.colCreatedAtMs: nowMs,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
+
+    await db.execute(DatabaseSchema.createIncomeSourcesTable);
+    await db.execute(DatabaseSchema.createIndexIncomeSourcesSyncId);
+    await db.execute(DatabaseSchema.createIncomesTable);
+    await db.execute(DatabaseSchema.createIndexIncomesMonthDate);
+    await db.execute(DatabaseSchema.createIndexIncomesSyncId);
+    await db.execute(DatabaseSchema.createIndexIncomesSyncPending);
+
+    const defaultSources = <({String syncId, String name, String categoryId})>[
+      (
+        syncId: 'seed_source_salary',
+        name: 'Primary Salary',
+        categoryId: AppConfig.incomeSalaryId,
+      ),
+      (
+        syncId: 'seed_source_business',
+        name: 'Business Income',
+        categoryId: AppConfig.incomeBusinessId,
+      ),
+      (
+        syncId: 'seed_source_freelance',
+        name: 'Freelance Projects',
+        categoryId: AppConfig.incomeFreelanceId,
+      ),
+      (
+        syncId: 'seed_source_investment',
+        name: 'Investments & Dividends',
+        categoryId: AppConfig.incomeInvestmentId,
+      ),
+    ];
+
+    for (final source in defaultSources) {
+      await db.insert(
+        DatabaseSchema.tableIncomeSources,
+        <String, Object?>{
+          DatabaseSchema.colCategoryName: source.name,
+          DatabaseSchema.colCategoryId: source.categoryId,
+          DatabaseSchema.colIsSystem: 1,
+          DatabaseSchema.colIsActive: 1,
+          DatabaseSchema.colCreatedAtMs: nowMs,
+          DatabaseSchema.colUpdatedAtMs: nowMs,
+          DatabaseSchema.colSyncId: source.syncId,
+          DatabaseSchema.colSyncStatus: AppConfig.syncStatusPending,
+          DatabaseSchema.colIsDeleted: 0,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 
   static Future<void> _seedCoreCategories(
