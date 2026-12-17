@@ -244,7 +244,7 @@ final class SyncControllerProvider
   SyncController create() => SyncController();
 }
 
-String _$syncControllerHash() => r'1f6cd804fc11a8e2ea2d9fc9eae863b0e7c76975';
+String _$syncControllerHash() => r'32316507935417202bc2af8231baecd63b05d557';
 
 abstract class _$SyncController extends $AsyncNotifier<SyncSummary?> {
   FutureOr<SyncSummary?> build();

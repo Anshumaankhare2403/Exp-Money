@@ -8,7 +8,7 @@ Local SQLite remains the primary fast offline store on your device so logging in
 
 ## Key Features
 
-- **Dashboard & Financial Overview:** Live **Total Account Balance** (all-time net cashflow), **Monthly/Yearly Summary** switcher, Total Income, Total Expenses, Monthly Savings & Savings Rate, Income vs. Expenses trend chart, Budget Alerts, and recent Activity.
+- **Dashboard & Financial Overview:** Live **Total Account Balance** (configurable **Opening Wallet/Bank Balance** + all-time net cashflow — tailored for both **students** tracking allowances/stipends and **working professionals** tracking salaries/side income), **Monthly/Yearly Summary** switcher, Total Income, Total Expenses, Monthly Savings & Savings Rate, Income vs. Expenses trend chart, Budget Alerts, and recent Activity.
 - **Income Management:** Organize reusable **Income Sources** (`Salary`, `Business`, `Freelance`, `Investment`, `Rental`, `Gift`, `Other`) and log, edit, or delete income entries with Monthly and Yearly tracking.
 - **Expense Management & Receipt Photos:** Categorize expenses across **`Fixed`**, **`Fun`**, **`Unexpected`**, **`Food`**, **`Travel`**, **`Shopping`**, **`Bills`**, **`Education`**, and **`Other`**, attach/zoom receipt images stored locally inside app-private storage (no broad storage permissions required), and **search + filter transactions** across Activity history.
 - **Overall & Category Budget Management:** Configure both an **Overall Monthly Budget** limit and per-category caps with customizable alert thresholds (`50%`–`100%`, defaulting to `80%`), display remaining budgets, trigger threshold/exceeded banners, and compare **Planned vs. Actual** spending.
@@ -29,7 +29,7 @@ Local SQLite remains the primary fast offline store on your device so logging in
 | `expenses` | Logged expenses (`YYYY-MM-DD`) + local `receipt_path` | `amount_cents > 0`, `sync_id` UUID, `user_id`, `sync_status`, `is_deleted` |
 | `income_sources` | Reusable income source definitions | `category_id` (`salary`..`other`), `is_system`, `sync_id`, `user_id`, `is_deleted` |
 | `incomes` | Logged income entries (`YYYY-MM-DD`) | `amount_cents > 0`, `source_id`, `sync_id` UUID, `user_id`, `sync_status`, `is_deleted` |
-| `app_settings` | Local preferences (`theme_mode`, `last_sync_ms_<uid>`) | `setting_key TEXT PRIMARY KEY` |
+| `app_settings` | Local preferences (`theme_mode`, `opening_balance_cents_<uid\|local>`, `last_sync_ms_<uid>`) | `setting_key TEXT PRIMARY KEY` |
 
 ---
 

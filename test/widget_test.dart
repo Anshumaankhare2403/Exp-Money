@@ -1,5 +1,6 @@
 import 'package:exp_money/app.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/balance_preferences.dart';
 import 'package:exp_money/core/theme/theme_preferences.dart';
 import 'package:exp_money/features/auth/domain/entities/auth_user.dart';
 import 'package:exp_money/features/auth/domain/repositories/auth_repository.dart';
@@ -56,6 +57,22 @@ class _FakeThemePreferences implements ThemePreferences {
   }
 }
 
+class _FakeBalancePreferences implements BalancePreferences {
+  final Map<String, int> _balances = <String, int>{};
+
+  @override
+  Future<int> loadOpeningBalanceCents({String? userId}) async =>
+      _balances[userId ?? 'local'] ?? 0;
+
+  @override
+  Future<void> saveOpeningBalanceCents(
+    int amountCents, {
+    String? userId,
+  }) async {
+    _balances[userId ?? 'local'] = amountCents;
+  }
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(
@@ -76,6 +93,7 @@ void main() {
   late _MockAuthRepository authRepository;
   late _MockSyncRepository syncRepository;
   late _FakeThemePreferences themePreferences;
+  late _FakeBalancePreferences balancePreferences;
 
   const testUser = AuthUser(
     uid: 'uid_alice',
@@ -118,6 +136,7 @@ void main() {
     authRepository = _MockAuthRepository();
     syncRepository = _MockSyncRepository();
     themePreferences = _FakeThemePreferences();
+    balancePreferences = _FakeBalancePreferences();
 
     when(() => authRepository.isFirebaseConfigured).thenReturn(false);
     when(() => authRepository.authStateChanges()).thenAnswer(
@@ -207,6 +226,7 @@ void main() {
             budgetRepositoryProvider.overrideWithValue(budgetRepository),
             incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
+            balancePreferencesProvider.overrideWithValue(balancePreferences),
           ],
           child: const ExpMoneyApp(
             splashDuration: Duration(milliseconds: 200),
@@ -237,9 +257,19 @@ void main() {
       expect(find.text('EXP Money'), findsOneWidget);
       expect(find.text('December 2026'), findsOneWidget);
       expect(find.text('Total Account Balance'), findsOneWidget);
+      expect(find.text('Set Opening Balance'), findsOneWidget);
       expect(find.text('Monthly Income'), findsOneWidget);
       expect(find.text('Monthly Expenses'), findsOneWidget);
       expect(find.text('Monthly Savings'), findsOneWidget);
+
+      await tester.tap(find.text('Set Opening Balance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opening Wallet Balance'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '20000');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opening: ₹20,000.00'), findsOneWidget);
+      expect(find.text('₹36,000.00'), findsOneWidget);
 
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
@@ -330,6 +360,7 @@ void main() {
             incomeRepositoryProvider.overrideWithValue(incomeRepository),
             backupRepositoryProvider.overrideWithValue(backupRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
+            balancePreferencesProvider.overrideWithValue(balancePreferences),
           ],
           child: const ExpMoneyApp(splashDuration: Duration.zero),
         ),
@@ -437,6 +468,7 @@ void main() {
             budgetRepositoryProvider.overrideWithValue(budgetRepository),
             incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
+            balancePreferencesProvider.overrideWithValue(balancePreferences),
           ],
           child: const ExpMoneyApp(splashDuration: Duration.zero),
         ),

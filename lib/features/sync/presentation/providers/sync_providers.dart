@@ -1,4 +1,5 @@
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/budgets/presentation/providers/budget_providers.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
@@ -88,6 +89,7 @@ class SyncController extends _$SyncController {
       ..invalidate(yearlyIncomesProvider)
       ..invalidate(allIncomesProvider)
       ..invalidate(incomeSourcesProvider)
+      ..invalidate(openingBalanceCentsProvider)
       ..invalidate(lastSyncTimeProvider(userId));
   }
 }

@@ -111,6 +111,51 @@ abstract class _$DashboardPeriodMode extends $Notifier<FinancialPeriodMode> {
   }
 }
 
+@ProviderFor(OpeningBalanceCents)
+final openingBalanceCentsProvider = OpeningBalanceCentsProvider._();
+
+final class OpeningBalanceCentsProvider
+    extends $AsyncNotifierProvider<OpeningBalanceCents, int> {
+  OpeningBalanceCentsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'openingBalanceCentsProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$openingBalanceCentsHash();
+
+  @$internal
+  @override
+  OpeningBalanceCents create() => OpeningBalanceCents();
+}
+
+String _$openingBalanceCentsHash() =>
+    r'41c538484e19e9ac98aa4924b1b79a97af1a2e35';
+
+abstract class _$OpeningBalanceCents extends $AsyncNotifier<int> {
+  FutureOr<int> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<int>, int>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<int>, int>,
+              AsyncValue<int>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(financialOverviewSummary)
 final financialOverviewSummaryProvider = FinancialOverviewSummaryFamily._();
 
@@ -170,7 +215,7 @@ final class FinancialOverviewSummaryProvider
 }
 
 String _$financialOverviewSummaryHash() =>
-    r'426a9c529997c4357c5ce8ad4be58df7bd77a338';
+    r'b5814c3a7fe7e1b3b989509c6f970fceea43ced7';
 
 final class FinancialOverviewSummaryFamily extends $Family
     with

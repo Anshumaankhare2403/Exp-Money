@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:exp_money/core/database/app_database.dart';
+import 'package:exp_money/core/database/sqlite_balance_preferences.dart';
 import 'package:exp_money/core/database/sqlite_theme_preferences.dart';
+import 'package:exp_money/core/settings/balance_preferences.dart';
 import 'package:exp_money/core/theme/theme_preferences.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,11 @@ AppDatabase appDatabase(Ref ref) => AppDatabase.instance;
 @Riverpod(keepAlive: true)
 ThemePreferences themePreferences(Ref ref) {
   return SqliteThemePreferences(ref.watch(appDatabaseProvider));
+}
+
+@Riverpod(keepAlive: true)
+BalancePreferences balancePreferences(Ref ref) {
+  return SqliteBalancePreferences(ref.watch(appDatabaseProvider));
 }
 
 @Riverpod(keepAlive: true)

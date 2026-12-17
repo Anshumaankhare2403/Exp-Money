@@ -6,6 +6,7 @@ import 'package:exp_money/core/widgets/category_visuals.dart';
 import 'package:exp_money/features/analytics/domain/entities/financial_analytics_summary.dart';
 import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
 import 'package:exp_money/features/analytics/presentation/widgets/finance_charts.dart';
+import 'package:exp_money/features/analytics/presentation/widgets/opening_balance_dialog.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:flutter/material.dart';
@@ -137,6 +138,10 @@ class AnalyticsScreen extends ConsumerWidget {
               summary: summary,
               brand: brand,
               isExporting: isExporting,
+              onEditOpeningBalance: () => showOpeningBalanceDialog(
+                context,
+                currentOpeningBalanceCents: summary.openingBalanceCents,
+              ),
               onExportExcel: () => _handleExport(
                 context,
                 ref,
@@ -170,6 +175,7 @@ class _AnalyticsBody extends StatelessWidget {
     required this.summary,
     required this.brand,
     required this.isExporting,
+    required this.onEditOpeningBalance,
     required this.onExportExcel,
     required this.onExportCsv,
   });
@@ -177,6 +183,7 @@ class _AnalyticsBody extends StatelessWidget {
   final FinancialOverviewSummary summary;
   final AppBrandColors brand;
   final bool isExporting;
+  final VoidCallback onEditOpeningBalance;
   final VoidCallback onExportExcel;
   final VoidCallback onExportCsv;
 
@@ -204,8 +211,11 @@ class _AnalyticsBody extends StatelessWidget {
                 value: CurrencyFormatter.formatMinorUnits(
                   summary.accountBalanceCents,
                 ),
-                subtitle: 'All-time net cashflow',
+                subtitle: summary.openingBalanceCents > 0
+                    ? 'Opening ${CurrencyFormatter.formatMinorUnits(summary.openingBalanceCents)} + net'
+                    : 'Tap to set opening balance',
                 accent: theme.colorScheme.primary,
+                onTap: onEditOpeningBalance,
               ),
             ),
             const SizedBox(width: 10),
@@ -411,51 +421,57 @@ class _KpiTile extends StatelessWidget {
     required this.value,
     required this.subtitle,
     required this.accent,
+    this.onTap,
   });
 
   final String label;
   final String value;
   final String subtitle;
   final Color accent;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: accent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: 6),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

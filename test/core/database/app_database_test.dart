@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:exp_money/core/database/app_database.dart';
 import 'package:exp_money/core/database/database_migrations.dart';
 import 'package:exp_money/core/database/database_schema.dart';
+import 'package:exp_money/core/database/sqlite_balance_preferences.dart';
 import 'package:exp_money/core/database/sqlite_theme_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -268,6 +269,21 @@ void main() {
 
         final incomes = await db.query(DatabaseSchema.tableIncomes);
         expect(incomes, isEmpty);
+
+        final balancePrefs = SqliteBalancePreferences(upgradedAppDb);
+        expect(await balancePrefs.loadOpeningBalanceCents(), 0);
+        await balancePrefs.saveOpeningBalanceCents(2500000);
+        expect(await balancePrefs.loadOpeningBalanceCents(), 2500000);
+        expect(await balancePrefs.loadOpeningBalanceCents(userId: 'u1'), 0);
+        await balancePrefs.saveOpeningBalanceCents(125000, userId: 'u1');
+        expect(
+          await balancePrefs.loadOpeningBalanceCents(userId: 'u1'),
+          125000,
+        );
+        await expectLater(
+          () => balancePrefs.saveOpeningBalanceCents(-1),
+          throwsA(isA<RangeError>()),
+        );
       } finally {
         await upgradedAppDb.checkpointAndClose();
         if (tempDir.existsSync()) {
