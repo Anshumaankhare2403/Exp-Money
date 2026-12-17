@@ -1,6 +1,8 @@
 import 'package:exp_money/core/config/app_config.dart';
 import 'package:exp_money/core/database/app_database.dart';
 import 'package:exp_money/core/database/sqlite_balance_preferences.dart';
+import 'package:exp_money/core/database/sqlite_user_profile_preferences.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/features/budgets/data/datasources/budget_local_data_source.dart';
 import 'package:exp_money/features/budgets/data/models/budget_cap_model.dart';
 import 'package:exp_money/features/expenses/data/datasources/expense_local_data_source.dart';
@@ -24,6 +26,7 @@ void main() {
   late BudgetLocalDataSourceImpl budgetDs;
   late IncomeLocalDataSourceImpl incomeDs;
   late SqliteBalancePreferences balancePrefs;
+  late SqliteUserProfilePreferences profilePrefs;
   late SyncLocalDataSourceImpl syncLocalDs;
   late _MockSyncRemoteDataSource remoteDs;
   late SyncRepositoryImpl syncRepo;
@@ -34,6 +37,7 @@ void main() {
     budgetDs = BudgetLocalDataSourceImpl(appDatabase);
     incomeDs = IncomeLocalDataSourceImpl(appDatabase);
     balancePrefs = SqliteBalancePreferences(appDatabase);
+    profilePrefs = SqliteUserProfilePreferences(appDatabase);
     syncLocalDs = SyncLocalDataSourceImpl(appDatabase);
     remoteDs = _MockSyncRemoteDataSource();
     syncRepo = SyncRepositoryImpl(
@@ -100,6 +104,7 @@ void main() {
         ),
       );
       await balancePrefs.saveOpeningBalanceCents(200000);
+      await profilePrefs.saveUserType(UserProfileType.student);
 
       when(() => remoteDs.pushBudgets(any(), any())).thenAnswer((_) async {});
       when(() => remoteDs.pushExpenses(any(), any())).thenAnswer((_) async {});
@@ -210,6 +215,14 @@ void main() {
         200000,
       );
       expect(await balancePrefs.loadOpeningBalanceCents(), 0);
+      expect(
+        await profilePrefs.loadUserType(userId: 'uid_1'),
+        UserProfileType.student,
+      );
+      expect(
+        await profilePrefs.loadUserType(),
+        UserProfileType.workingProfessional,
+      );
       expect(
         await syncRepo.getLastSyncTime('uid_1'),
         DateTime.fromMillisecondsSinceEpoch(9000),

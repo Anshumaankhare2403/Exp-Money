@@ -1,8 +1,10 @@
 import 'package:exp_money/core/config/app_config.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:exp_money/core/widgets/category_visuals.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/income/domain/entities/income.dart';
 import 'package:exp_money/features/income/domain/entities/income_category.dart';
 import 'package:exp_money/features/income/domain/entities/income_source.dart';
@@ -53,7 +55,14 @@ class _AddEditIncomeScreenState extends ConsumerState<AddEditIncomeScreen> {
       text: existing?.sourceName ?? '',
     );
     _noteController = TextEditingController(text: existing?.note ?? '');
-    _selectedCategory = existing?.category ?? IncomeCategory.salary;
+    final userType =
+        ref.read(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
+    _selectedCategory =
+        existing?.category ??
+        (userType == UserProfileType.student
+            ? IncomeCategory.gift
+            : IncomeCategory.salary);
     _selectedSourceId = existing?.sourceId;
 
     if (existing != null) {
@@ -228,11 +237,19 @@ class _AddEditIncomeScreenState extends ConsumerState<AddEditIncomeScreen> {
     final isEditing = widget.existingIncome != null;
     final theme = Theme.of(context);
     final brand = theme.extension<AppBrandColors>() ?? AppBrandColors.light;
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
+    final isStudent = userType == UserProfileType.student;
     final sourcesAsync = ref.watch(incomeSourcesProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Income' : 'Add Income'),
+        title: Text(
+          isEditing
+              ? 'Edit Income'
+              : (isStudent ? 'Add Allowance / Income' : 'Add Income'),
+        ),
         actions: <Widget>[
           IconButton(
             tooltip: 'Manage income sources',
@@ -322,6 +339,68 @@ class _AddEditIncomeScreenState extends ConsumerState<AddEditIncomeScreen> {
               error: (_, _) => const SizedBox.shrink(),
             ),
             const SizedBox(height: 16),
+            if (isStudent && !isEditing) ...<Widget>[
+              Text(
+                'Student Quick Presets',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  for (final preset
+                      in const <
+                        ({
+                          String label,
+                          IconData icon,
+                          IncomeCategory category,
+                          String sourceName,
+                          String defaultTitle,
+                        })
+                      >[
+                        (
+                          label: 'Pocket Money',
+                          icon: Icons.savings_outlined,
+                          category: IncomeCategory.gift,
+                          sourceName: 'Family Allowance',
+                          defaultTitle: 'Monthly Pocket Money',
+                        ),
+                        (
+                          label: 'Scholarship / Stipend',
+                          icon: Icons.school_outlined,
+                          category: IncomeCategory.other,
+                          sourceName: 'Scholarship / Stipend',
+                          defaultTitle: 'Monthly Stipend',
+                        ),
+                        (
+                          label: 'Part-Time / Internship',
+                          icon: Icons.laptop_mac_outlined,
+                          category: IncomeCategory.freelance,
+                          sourceName: 'Internship / Part-Time',
+                          defaultTitle: 'Internship Stipend',
+                        ),
+                      ])
+                    ActionChip(
+                      avatar: Icon(preset.icon, size: 16),
+                      label: Text(preset.label),
+                      onPressed: _isSaving
+                          ? null
+                          : () => setState(() {
+                              _selectedCategory = preset.category;
+                              _selectedSourceId = null;
+                              _sourceNameController.text = preset.sourceName;
+                              if (_titleController.text.trim().isEmpty) {
+                                _titleController.text = preset.defaultTitle;
+                              }
+                            }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
             Text(
               'Income Category',
               style: theme.textTheme.titleSmall?.copyWith(
@@ -355,10 +434,10 @@ class _AddEditIncomeScreenState extends ConsumerState<AddEditIncomeScreen> {
               controller: _titleController,
               maxLength: AppConfig.maxExpenseTitleLength,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Title / Description',
-                hintText: 'e.g., Monthly Salary, Client Milestone',
-                prefixIcon: Icon(Icons.description_outlined),
+                hintText: userType.incomeHint,
+                prefixIcon: const Icon(Icons.description_outlined),
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {

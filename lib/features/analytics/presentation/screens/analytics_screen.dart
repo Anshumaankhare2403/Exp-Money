@@ -1,4 +1,5 @@
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
@@ -7,6 +8,7 @@ import 'package:exp_money/features/analytics/domain/entities/financial_analytics
 import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
 import 'package:exp_money/features/analytics/presentation/widgets/finance_charts.dart';
 import 'package:exp_money/features/analytics/presentation/widgets/opening_balance_dialog.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:flutter/material.dart';
@@ -67,6 +69,9 @@ class AnalyticsScreen extends ConsumerWidget {
     final overviewAsync = ref.watch(
       financialOverviewSummaryProvider(monthKey, periodMode),
     );
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
     final backupAsync = ref.watch(backupControllerProvider);
     final isExporting = backupAsync.isLoading;
 
@@ -136,6 +141,7 @@ class AnalyticsScreen extends ConsumerWidget {
           overviewAsync.when(
             data: (summary) => _AnalyticsBody(
               summary: summary,
+              userType: userType,
               brand: brand,
               isExporting: isExporting,
               onEditOpeningBalance: () => showOpeningBalanceDialog(
@@ -173,6 +179,7 @@ class AnalyticsScreen extends ConsumerWidget {
 class _AnalyticsBody extends StatelessWidget {
   const _AnalyticsBody({
     required this.summary,
+    required this.userType,
     required this.brand,
     required this.isExporting,
     required this.onEditOpeningBalance,
@@ -181,6 +188,7 @@ class _AnalyticsBody extends StatelessWidget {
   });
 
   final FinancialOverviewSummary summary;
+  final UserProfileType userType;
   final AppBrandColors brand;
   final bool isExporting;
   final VoidCallback onEditOpeningBalance;
@@ -199,10 +207,54 @@ class _AnalyticsBody extends StatelessWidget {
     final activeExpenseShares = summary.expenseShares
         .where((s) => s.spentCents > 0)
         .toList(growable: false);
+    final isStudent = userType == UserProfileType.student;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: <Widget>[
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: isStudent
+                      ? brand.incomeContainer
+                      : brand.fixedContainer,
+                  child: Icon(
+                    isStudent ? Icons.school_rounded : Icons.work_rounded,
+                    size: 17,
+                    color: isStudent
+                        ? brand.incomeAccent
+                        : theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        '${userType.label} View',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        userType.analyticsFocusNote,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
         Row(
           children: <Widget>[
             Expanded(

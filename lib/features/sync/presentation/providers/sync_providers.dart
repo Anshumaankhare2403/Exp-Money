@@ -90,6 +90,7 @@ class SyncController extends _$SyncController {
       ..invalidate(allIncomesProvider)
       ..invalidate(incomeSourcesProvider)
       ..invalidate(openingBalanceCentsProvider)
+      ..invalidate(activeUserProfileTypeProvider)
       ..invalidate(lastSyncTimeProvider(userId));
   }
 }

@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:exp_money/core/config/app_config.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
 import 'package:exp_money/core/widgets/category_visuals.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense.dart';
 import 'package:exp_money/features/expenses/domain/entities/expense_category.dart';
 import 'package:exp_money/features/expenses/presentation/providers/expense_providers.dart';
@@ -50,7 +52,14 @@ class _AddEditExpenseScreenState extends ConsumerState<AddEditExpenseScreen> {
           : '',
     );
     _noteController = TextEditingController(text: existing?.note ?? '');
-    _selectedCategory = existing?.category ?? ExpenseCategory.fixed;
+    final userType =
+        ref.read(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
+    _selectedCategory =
+        existing?.category ??
+        (userType == UserProfileType.student
+            ? ExpenseCategory.food
+            : ExpenseCategory.fixed);
     _receiptPath = existing?.receiptPath;
 
     if (existing != null) {
@@ -255,6 +264,9 @@ class _AddEditExpenseScreenState extends ConsumerState<AddEditExpenseScreen> {
   Widget build(BuildContext context) {
     final isEditing = widget.existingExpense != null;
     final formattedDate = MonthKeyUtils.formatExpenseDate(_selectedDate);
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
     final brand = context.brandColors;
     final theme = Theme.of(context);
 
@@ -341,9 +353,9 @@ class _AddEditExpenseScreenState extends ConsumerState<AddEditExpenseScreen> {
               controller: _titleController,
               maxLength: AppConfig.maxExpenseTitleLength,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Description / Title',
-                hintText: 'e.g., Groceries, Cab ride, Tuition',
+                hintText: userType.expenseHint,
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {

@@ -174,6 +174,57 @@ final class CurrentUserIdProvider
 
 String _$currentUserIdHash() => r'b7cf3929ab6040458a1c9c8bc247c46f8bc8edeb';
 
+/// Active user profile persona (`Student` or `Working Professional`).
+
+@ProviderFor(ActiveUserProfileType)
+final activeUserProfileTypeProvider = ActiveUserProfileTypeProvider._();
+
+/// Active user profile persona (`Student` or `Working Professional`).
+final class ActiveUserProfileTypeProvider
+    extends $AsyncNotifierProvider<ActiveUserProfileType, UserProfileType> {
+  /// Active user profile persona (`Student` or `Working Professional`).
+  ActiveUserProfileTypeProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'activeUserProfileTypeProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$activeUserProfileTypeHash();
+
+  @$internal
+  @override
+  ActiveUserProfileType create() => ActiveUserProfileType();
+}
+
+String _$activeUserProfileTypeHash() =>
+    r'5adc5de0e548b58e233985411ae965f5db34a560';
+
+/// Active user profile persona (`Student` or `Working Professional`).
+
+abstract class _$ActiveUserProfileType extends $AsyncNotifier<UserProfileType> {
+  FutureOr<UserProfileType> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<UserProfileType>, UserProfileType>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<UserProfileType>, UserProfileType>,
+              AsyncValue<UserProfileType>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// Allows continuing in local SQLite mode before `google-services.json` is added.
 
 @ProviderFor(LocalOfflineBypass)
@@ -257,7 +308,7 @@ final class AuthControllerProvider
   AuthController create() => AuthController();
 }
 
-String _$authControllerHash() => r'aa44fbd6f61ec124ca1f9f3c5a0ffab0e8747df0';
+String _$authControllerHash() => r'9e38f661ecce2753ded91c4d1f6a3b93e3f86bed';
 
 abstract class _$AuthController extends $AsyncNotifier<void> {
   FutureOr<void> build();

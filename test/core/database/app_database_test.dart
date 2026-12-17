@@ -5,6 +5,8 @@ import 'package:exp_money/core/database/database_migrations.dart';
 import 'package:exp_money/core/database/database_schema.dart';
 import 'package:exp_money/core/database/sqlite_balance_preferences.dart';
 import 'package:exp_money/core/database/sqlite_theme_preferences.dart';
+import 'package:exp_money/core/database/sqlite_user_profile_preferences.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -283,6 +285,18 @@ void main() {
         await expectLater(
           () => balancePrefs.saveOpeningBalanceCents(-1),
           throwsA(isA<RangeError>()),
+        );
+
+        final profilePrefs = SqliteUserProfilePreferences(upgradedAppDb);
+        expect(
+          await profilePrefs.loadUserType(),
+          UserProfileType.workingProfessional,
+        );
+        await profilePrefs.saveUserType(UserProfileType.student);
+        expect(await profilePrefs.loadUserType(), UserProfileType.student);
+        expect(
+          await profilePrefs.loadUserType(userId: 'u1'),
+          UserProfileType.workingProfessional,
         );
       } finally {
         await upgradedAppDb.checkpointAndClose();

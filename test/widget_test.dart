@@ -1,6 +1,8 @@
 import 'package:exp_money/app.dart';
 import 'package:exp_money/core/providers/core_providers.dart';
 import 'package:exp_money/core/settings/balance_preferences.dart';
+import 'package:exp_money/core/settings/user_profile_preferences.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/theme_preferences.dart';
 import 'package:exp_money/features/auth/domain/entities/auth_user.dart';
 import 'package:exp_money/features/auth/domain/repositories/auth_repository.dart';
@@ -73,6 +75,22 @@ class _FakeBalancePreferences implements BalancePreferences {
   }
 }
 
+class _FakeUserProfilePreferences implements UserProfilePreferences {
+  final Map<String, UserProfileType> _types = <String, UserProfileType>{};
+
+  @override
+  Future<UserProfileType> loadUserType({String? userId}) async =>
+      _types[userId ?? 'local'] ?? UserProfileType.workingProfessional;
+
+  @override
+  Future<void> saveUserType(
+    UserProfileType userType, {
+    String? userId,
+  }) async {
+    _types[userId ?? 'local'] = userType;
+  }
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(
@@ -94,6 +112,7 @@ void main() {
   late _MockSyncRepository syncRepository;
   late _FakeThemePreferences themePreferences;
   late _FakeBalancePreferences balancePreferences;
+  late _FakeUserProfilePreferences profilePreferences;
 
   const testUser = AuthUser(
     uid: 'uid_alice',
@@ -137,6 +156,7 @@ void main() {
     syncRepository = _MockSyncRepository();
     themePreferences = _FakeThemePreferences();
     balancePreferences = _FakeBalancePreferences();
+    profilePreferences = _FakeUserProfilePreferences();
 
     when(() => authRepository.isFirebaseConfigured).thenReturn(false);
     when(() => authRepository.authStateChanges()).thenAnswer(
@@ -227,6 +247,9 @@ void main() {
             incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
             balancePreferencesProvider.overrideWithValue(balancePreferences),
+            userProfilePreferencesProvider.overrideWithValue(
+              profilePreferences,
+            ),
           ],
           child: const ExpMoneyApp(
             splashDuration: Duration(milliseconds: 200),
@@ -244,17 +267,47 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      // Sign-In screen displays icon hero, Email/Password, Google Sign-In, and Local Mode fallback
+      // Sign-In screen displays User Type selector, Email/Password, Google Sign-In, and Local Mode
       expect(find.text('Local Mode'), findsOneWidget);
       expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Select User Type'), findsOneWidget);
+      expect(find.text('Student'), findsOneWidget);
+      expect(find.text('Working Professional'), findsOneWidget);
       expect(find.textContaining('sync your expenses'), findsNothing);
-      expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Continue in Local Mode'), findsOneWidget);
 
+      final signInScrollable = find
+          .descendant(
+            of: find.byType(SignInScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Continue with Google'),
+        150,
+        scrollable: signInScrollable,
+      );
+      expect(find.text('Continue with Google'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Student'),
+        -150,
+        scrollable: signInScrollable,
+      );
+      await tester.tap(find.text('Student'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Continue in Local Mode'),
+        150,
+        scrollable: signInScrollable,
+      );
       await tester.tap(find.text('Continue in Local Mode'));
       await tester.pumpAndSettle();
 
       expect(find.text('EXP Money'), findsOneWidget);
+      expect(find.text('Student • Local SQLite Mode'), findsOneWidget);
+      expect(find.text('Add Allowance'), findsOneWidget);
       expect(find.text('December 2026'), findsOneWidget);
       expect(find.text('Total Account Balance'), findsOneWidget);
       expect(find.text('Set Opening Balance'), findsOneWidget);
@@ -361,6 +414,9 @@ void main() {
             backupRepositoryProvider.overrideWithValue(backupRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
             balancePreferencesProvider.overrideWithValue(balancePreferences),
+            userProfilePreferencesProvider.overrideWithValue(
+              profilePreferences,
+            ),
           ],
           child: const ExpMoneyApp(splashDuration: Duration.zero),
         ),
@@ -372,7 +428,7 @@ void main() {
       container.read(selectedMonthKeyProvider.notifier).selectMonth('2026-12');
       await tester.pumpAndSettle();
 
-      expect(find.text('alice@expmoney.app'), findsOneWidget);
+      expect(find.text('Working Pro • alice@expmoney.app'), findsOneWidget);
 
       // Explore Activity tab search
       await tester.tap(find.text('Activity'));
@@ -387,6 +443,7 @@ void main() {
       await tester.tap(find.text('Analytics'));
       await tester.pumpAndSettle();
       expect(find.text('Analytics & Reports'), findsOneWidget);
+      expect(find.text('Working Professional View'), findsOneWidget);
       expect(find.text('Income vs. Expenses (2026)'), findsWidgets);
 
       // Explore Backup tab
@@ -394,16 +451,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Account & Cloud Sync'), findsOneWidget);
+      expect(find.text('Profile Type'), findsOneWidget);
+      await tester.tap(find.text('Student'));
+      await tester.pumpAndSettle();
+      expect(find.text('alice@expmoney.app • Student'), findsOneWidget);
       await tester.tap(find.text('Sync Now'));
       await tester.pumpAndSettle();
       verify(() => syncRepository.syncNow('uid_alice')).called(1);
 
-      await tester.drag(
-        find.descendant(
-          of: find.byType(BackupRestoreScreen),
-          matching: find.byType(Scrollable),
-        ),
-        const Offset(0, -350),
+      final backupScrollable = find
+          .descendant(
+            of: find.byType(BackupRestoreScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      await tester.scrollUntilVisible(
+        find.text('Restore .db'),
+        250,
+        scrollable: backupScrollable,
       );
       await tester.pumpAndSettle();
 
@@ -416,12 +482,10 @@ void main() {
       await tester.pumpAndSettle();
       verify(() => backupRepository.importSqliteDatabase()).called(1);
 
-      await tester.drag(
-        find.descendant(
-          of: find.byType(BackupRestoreScreen),
-          matching: find.byType(Scrollable),
-        ),
-        const Offset(0, -350),
+      await tester.scrollUntilVisible(
+        find.text('Export .xlsx'),
+        250,
+        scrollable: backupScrollable,
       );
       await tester.pumpAndSettle();
 
@@ -469,6 +533,9 @@ void main() {
             incomeRepositoryProvider.overrideWithValue(incomeRepository),
             themePreferencesProvider.overrideWithValue(themePreferences),
             balancePreferencesProvider.overrideWithValue(balancePreferences),
+            userProfilePreferencesProvider.overrideWithValue(
+              profilePreferences,
+            ),
           ],
           child: const ExpMoneyApp(splashDuration: Duration.zero),
         ),
