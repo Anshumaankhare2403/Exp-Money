@@ -1,7 +1,9 @@
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/widgets/brand_logo_badge.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
+import 'package:exp_money/features/auth/presentation/widgets/user_profile_type_selector.dart';
 import 'package:exp_money/features/backup/domain/entities/backup_operation_result.dart';
 import 'package:exp_money/features/backup/presentation/providers/backup_providers.dart';
 import 'package:exp_money/features/sync/presentation/providers/sync_providers.dart';
@@ -74,6 +76,9 @@ class BackupRestoreScreen extends ConsumerWidget {
     final controller = ref.read(backupControllerProvider.notifier);
     final themeMode = ref.watch(appThemeModeProvider);
     final authUser = ref.watch(authStateProvider).value;
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
     final authActionState = ref.watch(authControllerProvider);
     final syncState = ref.watch(syncControllerProvider);
     final isBusy = backupState.isLoading;
@@ -120,8 +125,8 @@ class BackupRestoreScreen extends ConsumerWidget {
                         const SizedBox(height: 2),
                         Text(
                           authUser != null
-                              ? '${authUser.email ?? authUser.uid} • Offline-first with Cloud Firestore sync'
-                              : 'Offline SQLite storage active. Sign in anytime to sync across devices.',
+                              ? '${authUser.email ?? authUser.uid} • ${userType.label}'
+                              : 'Offline SQLite Mode • ${userType.label}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: brand.heroForeground.withValues(alpha: 0.85),
                           ),
@@ -234,6 +239,37 @@ class BackupRestoreScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Profile Type',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Customize dashboard insights, quick actions, and default categories for your role.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    UserProfileTypeSelector(
+                      selected: userType,
+                      onSelected: (type) => ref
+                          .read(activeUserProfileTypeProvider.notifier)
+                          .setUserType(type),
+                    ),
                   ],
                 ),
               ),

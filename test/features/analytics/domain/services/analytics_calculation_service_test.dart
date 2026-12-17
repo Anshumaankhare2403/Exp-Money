@@ -181,21 +181,24 @@ void main() {
     },
   );
 
-  test('adds openingBalanceCents to total accountBalanceCents without altering period cashflow', () {
-    final summary = service.compute(
-      selectedMonthKey: '2026-03',
-      periodMode: FinancialPeriodMode.monthly,
-      allExpenses: expenses,
-      allIncomes: const <Income>[],
-      selectedMonthCaps: marchCaps,
-      openingBalanceCents: 350000,
-    );
+  test(
+    'adds openingBalanceCents to total accountBalanceCents without altering period cashflow',
+    () {
+      final summary = service.compute(
+        selectedMonthKey: '2026-03',
+        periodMode: FinancialPeriodMode.monthly,
+        allExpenses: expenses,
+        allIncomes: const <Income>[],
+        selectedMonthCaps: marchCaps,
+        openingBalanceCents: 350000,
+      );
 
-    expect(summary.openingBalanceCents, 350000);
-    expect(summary.allTimeExpenseCents, 200000);
-    expect(summary.accountBalanceCents, 150000);
-    expect(summary.periodIncomeCents, 0);
-    expect(summary.periodExpenseCents, 50000);
-    expect(summary.periodSavingsCents, -50000);
-  });
+      expect(summary.openingBalanceCents, 350000);
+      expect(summary.allTimeExpenseCents, 200000);
+      expect(summary.accountBalanceCents, 150000);
+      expect(summary.periodIncomeCents, 0);
+      expect(summary.periodExpenseCents, 50000);
+      expect(summary.periodSavingsCents, -50000);
+    },
+  );
 }

@@ -15,6 +15,7 @@ abstract final class AppConfig {
   static const String settingLastSyncPrefix = 'last_sync_ms_';
   static const String settingOpeningBalancePrefix = 'opening_balance_cents_';
   static const String settingOpeningBalanceLocalSuffix = 'local';
+  static const String settingUserProfileTypePrefix = 'user_profile_type_';
 
   // Cloud Sync & Firestore Constants
   static const String syncStatusPending = 'pending';

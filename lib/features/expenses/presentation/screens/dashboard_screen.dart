@@ -1,4 +1,5 @@
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/core/utils/month_key_utils.dart';
@@ -136,6 +137,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? ref.watch(monthlyIncomesProvider(monthKey))
         : ref.watch(yearlyIncomesProvider(year));
     final authUser = ref.watch(authStateProvider).value;
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
     final syncState = ref.watch(syncControllerProvider);
     final theme = Theme.of(context);
     final brand = context.brandColors;
@@ -169,7 +173,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                       ),
                       Text(
-                        authUser?.email ?? 'Local SQLite Mode',
+                        '${userType.shortLabel} • ${authUser?.email ?? 'Local SQLite Mode'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -237,6 +241,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             overviewAsync.when(
               data: (overview) => _FinancialOverviewHeroCard(
                 overview: overview,
+                userType: userType,
                 budgetSummary: summaryAsync.value,
                 onEditOpeningBalance: () => showOpeningBalanceDialog(
                   context,
@@ -265,7 +270,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       size: 18,
                       color: brand.incomeAccent,
                     ),
-                    label: const Text('Add Income'),
+                    label: Text(userType.incomeActionLabel),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -312,16 +317,22 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 14),
             summaryAsync.when(
               data: (summary) {
+                final isStudent = userType == UserProfileType.student;
                 final visibleCategories = _showAllCategories
                     ? ExpenseCategory.values
                     : ExpenseCategory.values
                           .where((cat) {
                             final item = summary.categorySummaries[cat]!;
+                            final isPriority = isStudent
+                                ? (cat == ExpenseCategory.food ||
+                                      cat == ExpenseCategory.education ||
+                                      cat == ExpenseCategory.travel)
+                                : (cat == ExpenseCategory.fixed ||
+                                      cat == ExpenseCategory.fun ||
+                                      cat == ExpenseCategory.unexpected);
                             return item.spentCents > 0 ||
                                 item.capCents > 0 ||
-                                cat == ExpenseCategory.fixed ||
-                                cat == ExpenseCategory.fun ||
-                                cat == ExpenseCategory.unexpected;
+                                isPriority;
                           })
                           .toList(growable: false);
 
@@ -390,11 +401,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 class _FinancialOverviewHeroCard extends StatelessWidget {
   const _FinancialOverviewHeroCard({
     required this.overview,
+    required this.userType,
     required this.onEditOpeningBalance,
     this.budgetSummary,
   });
 
   final FinancialOverviewSummary overview;
+  final UserProfileType userType;
   final VoidCallback onEditOpeningBalance;
   final MonthlyBudgetSummary? budgetSummary;
 
@@ -532,7 +545,7 @@ class _FinancialOverviewHeroCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'No income or opening balance set yet — tap "Set Opening Balance" or "Add Income" (allowance, stipend, salary).',
+                      userType.emptyBalanceHint,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: brand.heroForeground,
                         fontWeight: FontWeight.w600,

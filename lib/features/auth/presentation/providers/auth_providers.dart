@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
+import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
 import 'package:exp_money/features/auth/data/datasources/firebase_auth_remote_data_source.dart';
 import 'package:exp_money/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:exp_money/features/auth/domain/entities/auth_user.dart';
@@ -32,6 +35,33 @@ String? currentUserId(Ref ref) {
   return ref.watch(authStateProvider).value?.uid;
 }
 
+/// Active user profile persona (`Student` or `Working Professional`).
+@Riverpod(keepAlive: true)
+class ActiveUserProfileType extends _$ActiveUserProfileType {
+  @override
+  Future<UserProfileType> build() {
+    final userId = ref.watch(currentUserIdProvider);
+    return ref
+        .watch(userProfilePreferencesProvider)
+        .loadUserType(userId: userId);
+  }
+
+  Future<void> setUserType(
+    UserProfileType userType, {
+    String? explicitUserId,
+  }) async {
+    final targetUserId = explicitUserId ?? ref.read(currentUserIdProvider);
+    await ref
+        .read(userProfilePreferencesProvider)
+        .saveUserType(userType, userId: targetUserId);
+    if (ref.mounted &&
+        (explicitUserId == null ||
+            explicitUserId == ref.read(currentUserIdProvider))) {
+      state = AsyncData<UserProfileType>(userType);
+    }
+  }
+}
+
 /// Allows continuing in local SQLite mode before `google-services.json` is added.
 @Riverpod(keepAlive: true)
 class LocalOfflineBypass extends _$LocalOfflineBypass {
@@ -51,12 +81,18 @@ class AuthController extends _$AuthController {
   Future<bool> signInWithEmail({
     required String email,
     required String password,
+    UserProfileType? userType,
   }) async {
     state = const AsyncLoading();
     final nextState = await AsyncValue.guard(() async {
       final user = await ref
           .read(authRepositoryProvider)
           .signInWithEmailAndPassword(email: email, password: password);
+      if (userType != null) {
+        await ref
+            .read(activeUserProfileTypeProvider.notifier)
+            .setUserType(userType, explicitUserId: user.uid);
+      }
       ref.read(localOfflineBypassProvider.notifier).disable();
       await _syncAfterLogin(user.uid);
     });
@@ -70,6 +106,7 @@ class AuthController extends _$AuthController {
     required String email,
     required String password,
     String? displayName,
+    UserProfileType? userType,
   }) async {
     state = const AsyncLoading();
     final nextState = await AsyncValue.guard(() async {
@@ -80,6 +117,11 @@ class AuthController extends _$AuthController {
             password: password,
             displayName: displayName,
           );
+      if (userType != null) {
+        await ref
+            .read(activeUserProfileTypeProvider.notifier)
+            .setUserType(userType, explicitUserId: user.uid);
+      }
       ref.read(localOfflineBypassProvider.notifier).disable();
       await _syncAfterLogin(user.uid);
     });
@@ -89,13 +131,18 @@ class AuthController extends _$AuthController {
     return !nextState.hasError;
   }
 
-  Future<bool> signInWithGoogle() async {
+  Future<bool> signInWithGoogle({UserProfileType? userType}) async {
     state = const AsyncLoading();
     var didSignIn = false;
     final nextState = await AsyncValue.guard(() async {
       final user = await ref.read(authRepositoryProvider).signInWithGoogle();
       if (user != null) {
         didSignIn = true;
+        if (userType != null) {
+          await ref
+              .read(activeUserProfileTypeProvider.notifier)
+              .setUserType(userType, explicitUserId: user.uid);
+        }
         ref.read(localOfflineBypassProvider.notifier).disable();
         await _syncAfterLogin(user.uid);
       }
@@ -134,7 +181,9 @@ class AuthController extends _$AuthController {
         ..invalidate(monthlyIncomesProvider)
         ..invalidate(yearlyIncomesProvider)
         ..invalidate(allIncomesProvider)
-        ..invalidate(incomeSourcesProvider);
+        ..invalidate(incomeSourcesProvider)
+        ..invalidate(openingBalanceCentsProvider)
+        ..invalidate(activeUserProfileTypeProvider);
     });
     if (ref.mounted) {
       state = nextState;
@@ -154,6 +203,8 @@ class AuthController extends _$AuthController {
         ..invalidate(yearlyIncomesProvider)
         ..invalidate(allIncomesProvider)
         ..invalidate(incomeSourcesProvider)
+        ..invalidate(openingBalanceCentsProvider)
+        ..invalidate(activeUserProfileTypeProvider)
         ..invalidate(lastSyncTimeProvider(userId));
     } on Object {
       // Login remains valid even if device is temporarily offline; pending rows sync later.

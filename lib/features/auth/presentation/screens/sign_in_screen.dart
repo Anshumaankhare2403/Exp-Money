@@ -1,7 +1,9 @@
 import 'package:exp_money/core/providers/core_providers.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/theme/app_theme.dart';
 import 'package:exp_money/core/widgets/brand_logo_badge.dart';
 import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
+import 'package:exp_money/features/auth/presentation/widgets/user_profile_type_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,6 +22,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   var _isSignUp = false;
   var _obscurePassword = true;
+  late UserProfileType _selectedUserType;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedUserType =
+        ref.read(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
+  }
 
   @override
   void dispose() {
@@ -40,11 +51,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         email: _emailController.text,
         password: _passwordController.text,
         displayName: _nameController.text,
+        userType: _selectedUserType,
       );
     } else {
       await controller.signInWithEmail(
         email: _emailController.text,
         password: _passwordController.text,
+        userType: _selectedUserType,
       );
     }
   }
@@ -149,6 +162,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ],
             ),
             const SizedBox(height: 18),
+            Text(
+              'Select User Type',
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            UserProfileTypeSelector(
+              selected: _selectedUserType,
+              enabled: !isBusy,
+              onSelected: (type) => setState(() => _selectedUserType = type),
+            ),
+            const SizedBox(height: 16),
             if (!isConfigured) ...<Widget>[
               Container(
                 padding: const EdgeInsets.all(14),
@@ -178,9 +204,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.tonalIcon(
-                        onPressed: () => ref
-                            .read(localOfflineBypassProvider.notifier)
-                            .enable(),
+                        onPressed: () async {
+                          await ref
+                              .read(activeUserProfileTypeProvider.notifier)
+                              .setUserType(_selectedUserType);
+                          if (mounted) {
+                            ref
+                                .read(localOfflineBypassProvider.notifier)
+                                .enable();
+                          }
+                        },
                         icon: const Icon(Icons.offline_pin_outlined),
                         label: const Text('Continue in Local Mode'),
                       ),
@@ -341,7 +374,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         ? null
                         : () => ref
                               .read(authControllerProvider.notifier)
-                              .signInWithGoogle(),
+                              .signInWithGoogle(userType: _selectedUserType),
                     icon: const _GoogleGIcon(),
                     label: const Text('Continue with Google'),
                   ),

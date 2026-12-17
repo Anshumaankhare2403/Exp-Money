@@ -144,6 +144,54 @@ final class BalancePreferencesProvider
 String _$balancePreferencesHash() =>
     r'8d0e0b882a5c32db9ffa5e8f8da3fdfaad6761e0';
 
+@ProviderFor(userProfilePreferences)
+final userProfilePreferencesProvider = UserProfilePreferencesProvider._();
+
+final class UserProfilePreferencesProvider
+    extends
+        $FunctionalProvider<
+          UserProfilePreferences,
+          UserProfilePreferences,
+          UserProfilePreferences
+        >
+    with $Provider<UserProfilePreferences> {
+  UserProfilePreferencesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'userProfilePreferencesProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$userProfilePreferencesHash();
+
+  @$internal
+  @override
+  $ProviderElement<UserProfilePreferences> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  UserProfilePreferences create(Ref ref) {
+    return userProfilePreferences(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(UserProfilePreferences value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<UserProfilePreferences>(value),
+    );
+  }
+}
+
+String _$userProfilePreferencesHash() =>
+    r'c7cec746aa0f44f1506a6d38594835ca1d67a072';
+
 @ProviderFor(AppThemeMode)
 final appThemeModeProvider = AppThemeModeProvider._();
 

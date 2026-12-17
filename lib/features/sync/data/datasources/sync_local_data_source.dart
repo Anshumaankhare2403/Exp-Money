@@ -74,41 +74,46 @@ class SyncLocalDataSourceImpl implements SyncLocalDataSource {
           where: '${DatabaseSchema.colUserId} IS NULL',
         );
 
-        const localOpeningKey =
-            '${AppConfig.settingOpeningBalancePrefix}${AppConfig.settingOpeningBalanceLocalSuffix}';
-        final userOpeningKey =
-            '${AppConfig.settingOpeningBalancePrefix}$userId';
-        final localOpeningRows = await txn.query(
-          DatabaseSchema.tableAppSettings,
-          where: '${DatabaseSchema.colSettingKey} = ?',
-          whereArgs: const <Object?>[localOpeningKey],
-          limit: 1,
-        );
-        if (localOpeningRows.isNotEmpty) {
-          final existingUserRows = await txn.query(
+        const settingPrefixes = <String>[
+          AppConfig.settingOpeningBalancePrefix,
+          AppConfig.settingUserProfileTypePrefix,
+        ];
+        for (final prefix in settingPrefixes) {
+          final localKey =
+              '$prefix${AppConfig.settingOpeningBalanceLocalSuffix}';
+          final userKey = '$prefix$userId';
+          final localRows = await txn.query(
             DatabaseSchema.tableAppSettings,
             where: '${DatabaseSchema.colSettingKey} = ?',
-            whereArgs: <Object?>[userOpeningKey],
+            whereArgs: <Object?>[localKey],
             limit: 1,
           );
-          if (existingUserRows.isEmpty) {
-            await txn.insert(
+          if (localRows.isNotEmpty) {
+            final existingUserRows = await txn.query(
               DatabaseSchema.tableAppSettings,
-              <String, Object?>{
-                DatabaseSchema.colSettingKey: userOpeningKey,
-                DatabaseSchema.colSettingValue:
-                    localOpeningRows.single[DatabaseSchema.colSettingValue],
-                DatabaseSchema.colUpdatedAtMs:
-                    localOpeningRows.single[DatabaseSchema.colUpdatedAtMs],
-              },
-              conflictAlgorithm: ConflictAlgorithm.replace,
+              where: '${DatabaseSchema.colSettingKey} = ?',
+              whereArgs: <Object?>[userKey],
+              limit: 1,
+            );
+            if (existingUserRows.isEmpty) {
+              await txn.insert(
+                DatabaseSchema.tableAppSettings,
+                <String, Object?>{
+                  DatabaseSchema.colSettingKey: userKey,
+                  DatabaseSchema.colSettingValue:
+                      localRows.single[DatabaseSchema.colSettingValue],
+                  DatabaseSchema.colUpdatedAtMs:
+                      localRows.single[DatabaseSchema.colUpdatedAtMs],
+                },
+                conflictAlgorithm: ConflictAlgorithm.replace,
+              );
+            }
+            await txn.delete(
+              DatabaseSchema.tableAppSettings,
+              where: '${DatabaseSchema.colSettingKey} = ?',
+              whereArgs: <Object?>[localKey],
             );
           }
-          await txn.delete(
-            DatabaseSchema.tableAppSettings,
-            where: '${DatabaseSchema.colSettingKey} = ?',
-            whereArgs: const <Object?>[localOpeningKey],
-          );
         }
       });
     } on DatabaseException catch (e) {

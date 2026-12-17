@@ -1,6 +1,8 @@
 import 'package:exp_money/core/config/app_config.dart';
+import 'package:exp_money/core/settings/user_profile_type.dart';
 import 'package:exp_money/core/utils/currency_formatter.dart';
 import 'package:exp_money/features/analytics/presentation/providers/analytics_providers.dart';
+import 'package:exp_money/features/auth/presentation/providers/auth_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -87,6 +89,9 @@ class _OpeningBalanceDialogState extends ConsumerState<_OpeningBalanceDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final userType =
+        ref.watch(activeUserProfileTypeProvider).value ??
+        UserProfileType.workingProfessional;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: const Text('Opening Wallet Balance'),
@@ -95,7 +100,7 @@ class _OpeningBalanceDialogState extends ConsumerState<_OpeningBalanceDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Set your starting bank or wallet balance (e.g., pocket money, savings, or salary balance) before tracking expenses. Total Balance = Opening Balance + Income − Expenses.',
+            userType.openingBalanceHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
